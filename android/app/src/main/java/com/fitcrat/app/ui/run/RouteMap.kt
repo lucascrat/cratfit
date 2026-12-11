@@ -35,16 +35,24 @@ private val RouteColor = Color(0xFF16A34A)
  * @param follow true = acompanha a posição atual (gravando); false = enquadra a rota inteira (revisão).
  */
 @Composable
-fun RouteView(route: List<RoutePoint>, follow: Boolean, modifier: Modifier = Modifier, bottomInset: androidx.compose.ui.unit.Dp = 0.dp) {
+fun RouteView(
+    route: List<RoutePoint>,
+    follow: Boolean,
+    modifier: Modifier = Modifier,
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    capture: MapCapture? = null,
+) {
     if (!BuildConfig.MAPS_ENABLED) {
         RouteCanvas(route, modifier)
         return
     }
-    RouteMap(route, follow, modifier, bottomInset)
+    RouteMap(route, follow, modifier, bottomInset, capture)
 }
 
 @Composable
-private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier, bottomInset: androidx.compose.ui.unit.Dp) {
+@OptIn(com.google.maps.android.compose.MapsComposeExperimentalApi::class)
+private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier, bottomInset: androidx.compose.ui.unit.Dp, capture: MapCapture?) {
+    var hideRoute by remember { mutableStateOf(false) }
     val camera = rememberCameraPositionState()
     var loaded by remember { mutableStateOf(false) }
     val points = remember(route.size) { route.map { LatLng(it.lat, it.lng) } }
@@ -75,13 +83,38 @@ private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifie
         ),
         onMapLoaded = { loaded = true },
     ) {
-        if (points.size >= 2) Polyline(points = points, color = RouteColor, width = 16f, jointType = com.google.android.gms.maps.model.JointType.ROUND)
-        points.firstOrNull()?.let { Circle(center = it, radius = 6.0, fillColor = Color.White, strokeColor = RouteColor) }
-        points.lastOrNull()?.let { Circle(center = it, radius = 7.0, fillColor = RouteColor, strokeColor = Color.White) }
+        if (capture != null) {
+            com.google.maps.android.compose.MapEffect(capture, points.size) { map ->
+                capture.shooter = shooter@{
+                    if (!loaded) return@shooter null
+                    // esconde a rota (o vídeo desenha ela aos poucos), espera o mapa redesenhar e tira a foto
+                    hideRoute = true
+                    kotlinx.coroutines.delay(600)
+                    val bmp = kotlinx.coroutines.withTimeoutOrNull(4000) {
+                        kotlinx.coroutines.suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
+                            map.snapshot { b -> if (cont.isActive) cont.resume(b) { } }
+                        }
+                    }
+                    val proj = map.projection
+                    val pts = points.map { proj.toScreenLocation(it).let { s -> android.graphics.PointF(s.x.toFloat(), s.y.toFloat()) } }
+                    hideRoute = false
+                    bmp?.let { com.fitcrat.app.video.MapShot(it, pts) }
+                }
+            }
+        }
+        if (!hideRoute && points.size >= 2) Polyline(points = points, color = RouteColor, width = 16f, jointType = com.google.android.gms.maps.model.JointType.ROUND)
+        if (!hideRoute) points.firstOrNull()?.let { Circle(center = it, radius = 6.0, fillColor = Color.White, strokeColor = RouteColor) }
+        if (!hideRoute) points.lastOrNull()?.let { Circle(center = it, radius = 7.0, fillColor = RouteColor, strokeColor = Color.White) }
     }
 }
 
 private suspend fun fitRoute(camera: CameraPositionState, points: List<LatLng>) {
     val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
     camera.animate(CameraUpdateFactory.newLatLngBounds(bounds, 80))
+}
+
+/** Permite à tela pedir uma foto do mapa enquadrando a rota (para o vídeo). Sem Google Maps, fica nula. */
+class MapCapture {
+    internal var shooter: (suspend () -> com.fitcrat.app.video.MapShot?)? = null
+    suspend fun capture(): com.fitcrat.app.video.MapShot? = runCatching { shooter?.invoke() }.getOrNull()
 }

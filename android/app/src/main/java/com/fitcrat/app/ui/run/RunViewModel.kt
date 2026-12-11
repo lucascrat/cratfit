@@ -44,6 +44,54 @@ class RunViewModel(
     val newRecords = _newRecords.asStateFlow()
     fun dismissRecords() { _newRecords.value = emptyList() }
 
+    // ---------------------------------------------------------------- vídeo da atividade
+
+    data class VideoUi(val progress: Float? = null, val file: java.io.File? = null, val error: String? = null)
+
+    /** Última atividade salva, para gerar o vídeo depois de salvar. */
+    data class LastRun(val input: com.fitcrat.app.video.VideoInput, val shot: com.fitcrat.app.video.MapShot?)
+
+    private val _video = MutableStateFlow(VideoUi())
+    val video = _video.asStateFlow()
+    private val _lastRun = MutableStateFlow<LastRun?>(null)
+    val lastRun = _lastRun.asStateFlow()
+    private var videoJob: kotlinx.coroutines.Job? = null
+
+    fun videoInput(s: RunState, title: String) = com.fitcrat.app.video.VideoInput(
+        type = s.type, title = title.trim().ifEmpty { defaultTitle(s.type) },
+        distanceM = s.distanceM, elapsedSec = s.elapsedSec, averagePaceSecPerKm = s.averagePaceSecPerKm,
+        calories = s.calories, elevationGainM = s.elevationGainM,
+        splits = s.splits, splitDistanceM = s.splitDistanceM, route = s.route,
+    )
+
+    fun makeVideo(input: com.fitcrat.app.video.VideoInput, shot: com.fitcrat.app.video.MapShot?) {
+        if (_video.value.progress != null) return
+        if (input.route.size < 2) { _message.value = "A rota é curta demais para gerar um vídeo."; return }
+        videoJob = viewModelScope.launch {
+            _video.value = VideoUi(progress = 0f)
+            runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.fitcrat.app.video.RunVideoMaker.render(appContext, input, shot) { p -> _video.value = VideoUi(progress = p) }
+                }
+            }.onSuccess { _video.value = VideoUi(file = it) }
+                .onFailure { e ->
+                    _video.value = if (e is kotlinx.coroutines.CancellationException) VideoUi()
+                    else VideoUi(error = "Não foi possível criar o vídeo neste aparelho (${e.message ?: e.javaClass.simpleName}).")
+                }
+        }
+    }
+
+    fun cancelVideo() { videoJob?.cancel(); _video.value = VideoUi() }
+    fun closeVideo() { _video.value = VideoUi() }
+
+    private val _splitM = MutableStateFlow(records.splitDistanceM)
+    val splitDistanceM = _splitM.asStateFlow()
+    fun setSplitDistance(m: Int) {
+        val v = RunMath.clampSplit(m)
+        records.splitDistanceM = v
+        _splitM.value = v
+    }
+
     fun setAutoPause(on: Boolean) { records.autoPause = on; _autoPause.value = on }
     fun setVoice(on: Boolean) { records.voiceCues = on; _voice.value = on }
 
@@ -75,7 +123,7 @@ class RunViewModel(
             val age = p.birth_date?.take(4)?.toIntOrNull()?.let { java.time.LocalDate.now().year - it }
             tracker.setBody(p.weight_kg, p.height_cm, age, p.gender?.let { it == "male" })
         }
-        tracker.start(_type.value, autoPause = _autoPause.value)
+        tracker.start(_type.value, autoPause = _autoPause.value, splitDistanceM = _splitM.value)
         RunTrackingService.start(appContext)
     }
 
@@ -113,16 +161,17 @@ class RunViewModel(
         }
     }
 
-    fun save(title: String, effort: Int?, isPublic: Boolean, notes: String) {
+    fun save(title: String, effort: Int?, isPublic: Boolean, notes: String, shot: com.fitcrat.app.video.MapShot? = null) {
         if (_saving.value) return
         val snapshot = tracker.state.value
         val req = buildRequest(snapshot, title, effort, isPublic, notes)
         val summary = com.fitcrat.app.run.RecordsMath.summarize(snapshot)
+        val forVideo = LastRun(videoInput(snapshot, title), shot)
         viewModelScope.launch {
             _saving.value = true
             when (val r = repo.save(req)) {
-                SaveResult.Sent -> { _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
-                SaveResult.Queued -> { _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
+                SaveResult.Sent -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
+                SaveResult.Queued -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
                 is SaveResult.Failed -> _message.value = "Não foi possível salvar: ${r.message}"
             }
             _saving.value = false

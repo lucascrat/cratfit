@@ -20,15 +20,17 @@ data class RunState(
     val elevationGainM: Double = 0.0,
     val gpsAccuracyM: Float? = null,
     val route: List<RoutePoint> = emptyList(),
-    /** Segundos gastos em cada km completo. */
+    /** Segundos gastos em cada parcial completa (a cada [splitDistanceM] metros). */
     val splits: List<Int> = emptyList(),
+    /** Distância de cada parcial, escolhida pelo usuário (50 m a 1 km; ex.: 200 m para treino de tiro). */
+    val splitDistanceM: Int = 1000,
     val currentSpeedKmh: Double = 0.0,
     val maxSpeedKmh: Double = 0.0,
     /** Pausa automática ligada para esta atividade. */
     val autoPause: Boolean = false,
     /** Parado com a pausa automática ligada: o tempo não corre. */
     val autoPaused: Boolean = false,
-    /** Metros e segundos do km em andamento. */
+    /** Metros e segundos da parcial em andamento. */
     val currentSplitM: Double = 0.0,
     val currentSplitSec: Long = 0,
 ) {
@@ -56,7 +58,8 @@ class RunTracker {
     private var gpsAccuracy: Float? = null
     private var route: List<RoutePoint> = emptyList()
     private val splits = ArrayList<Int>()
-    private var lastSplitElapsedSec = 0L
+    private var lastSplitElapsedMs = 0L
+    private var splitDistance = 1000
     private var elevationGain = 0.0
     private var altitudeRef: Double? = null
 
@@ -77,9 +80,15 @@ class RunTracker {
         )
     }
 
-    fun start(activityType: String, nowMs: Long = System.currentTimeMillis(), autoPause: Boolean = false) {
+    fun start(
+        activityType: String,
+        nowMs: Long = System.currentTimeMillis(),
+        autoPause: Boolean = false,
+        splitDistanceM: Int = 1000,
+    ) {
         resetInternal()
         type = activityType
+        splitDistance = RunMath.clampSplit(splitDistanceM)
         phase = RunPhase.Running
         autoPauseEnabled = autoPause
         lastTickMs = nowMs
@@ -191,6 +200,8 @@ class RunTracker {
         // Tremida de GPS parado: menos de 1 m ou menos de 0,3 m/s.
         if (d < 1.0 || v < 0.3) { publish(); return }
 
+        val segStartM = distanceM
+        val segStartMs = (route.last().elapsedMs ?: elapsedMs)
         distanceM += d
         smoothedSpeed = if (smoothedSpeed == 0.0) v else 0.3 * v + 0.7 * smoothedSpeed
         // velocidade máxima só depois dos primeiros 100 m (o GPS costuma pular na largada)
@@ -209,16 +220,22 @@ class RunTracker {
             }
         }
 
-        checkSplits()
+        checkSplits(segStartM, segStartMs)
         publish()
     }
 
-    /** Parcial a cada km completo. */
-    private fun checkSplits() {
-        val elapsedSec = elapsedMs / 1000
-        while (distanceM >= (splits.size + 1) * 1000.0) {
-            splits.add((elapsedSec - lastSplitElapsedSec).toInt().coerceAtLeast(1))
-            lastSplitElapsedSec = elapsedSec
+    /**
+     * Fecha as parciais completas. O tempo é interpolado no ponto exato em que a distância da parcial foi
+     * atingida (importante em parciais curtas de 50-200 m, onde 1 s de erro pesa muito no ritmo).
+     */
+    private fun checkSplits(segStartM: Double = distanceM, segStartMs: Long = elapsedMs) {
+        while (distanceM >= (splits.size + 1) * splitDistance.toDouble()) {
+            val mark = (splits.size + 1) * splitDistance.toDouble()
+            val segLen = distanceM - segStartM
+            val frac = if (segLen > 0) ((mark - segStartM) / segLen).coerceIn(0.0, 1.0) else 1.0
+            val atMs = segStartMs + ((elapsedMs - segStartMs) * frac).toLong()
+            splits.add(((atMs - lastSplitElapsedMs) / 1000.0).let { kotlin.math.round(it).toInt() }.coerceAtLeast(1))
+            lastSplitElapsedMs = atMs
         }
     }
 
@@ -229,7 +246,8 @@ class RunTracker {
         distanceM = 0.0; calories = 0.0; smoothedSpeed = 0.0; maxSpeed = 0.0
         gpsAccuracy = null
         route = emptyList(); splits.clear()
-        lastSplitElapsedSec = 0
+        lastSplitElapsedMs = 0
+        splitDistance = 1000
         elevationGain = 0.0; altitudeRef = null
         autoPauseEnabled = false; autoPaused = false; lastMoveMs = 0; lastRaw = null
     }
@@ -252,8 +270,9 @@ class RunTracker {
             maxSpeedKmh = maxSpeed * 3.6,
             autoPause = autoPauseEnabled,
             autoPaused = autoPaused,
-            currentSplitM = distanceM - splits.size * 1000.0,
-            currentSplitSec = (elapsedSec - lastSplitElapsedSec).coerceAtLeast(0),
+            splitDistanceM = splitDistance,
+            currentSplitM = distanceM - splits.size * splitDistance.toDouble(),
+            currentSplitSec = ((elapsedMs - lastSplitElapsedMs) / 1000).coerceAtLeast(0),
         )
     }
 

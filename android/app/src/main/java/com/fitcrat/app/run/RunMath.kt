@@ -116,4 +116,27 @@ object RunMath {
     }
 
     fun formatSpeedKmh(kmh: Double): String = "%.1f".format(java.util.Locale.US, kmh)
+
+    /** Parciais de 50 m a 1 km, em passos de 50 m. */
+    const val SPLIT_MIN = 50
+    const val SPLIT_MAX = 1000
+    const val SPLIT_STEP = 50
+
+    fun clampSplit(m: Int): Int = ((m.coerceIn(SPLIT_MIN, SPLIT_MAX) + SPLIT_STEP / 2) / SPLIT_STEP) * SPLIT_STEP
+
+    /** "200 m", "1 km", "1,5 km" (1 km é o máximo hoje, mas o texto aceita mais). */
+    fun formatSplitDistance(m: Int): String = when {
+        m < 1000 -> "$m m"
+        m % 1000 == 0 -> "${m / 1000} km"
+        else -> "%.1f km".format(java.util.Locale("pt", "BR"), m / 1000.0)
+    }
+
+    /** Ritmo (s/km) de uma parcial de `splitM` metros feita em `sec` segundos. */
+    fun splitPace(sec: Int, splitM: Int): Int = (sec * 1000.0 / splitM).toInt()
+
+    /** Velocidade (km/h) de uma parcial. */
+    fun splitSpeedKmh(sec: Int, splitM: Int): Double = if (sec > 0) splitM / sec.toDouble() * 3.6 else 0.0
+
+    /** Tempo curto de parcial: "45,3 s" abaixo de 1 min, senão "1:05". */
+    fun formatSplitTime(sec: Int): String = if (sec < 60) "$sec s" else formatPace(sec)
 }

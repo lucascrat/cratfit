@@ -102,6 +102,21 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import android.net.Uri
+import android.widget.VideoView
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.fitcrat.app.video.VideoExport
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private val EFFORTS = listOf(
     1 to "😌 Muito leve", 2 to "🙂 Leve", 3 to "😐 Moderado", 4 to "😤 Intenso", 5 to "🔥 Máximo",
@@ -147,6 +162,7 @@ fun RunScreen(vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
+    VideoDialogs(vm)
 }
 
 private fun isCycling(type: String) = type == "cycling"
@@ -169,6 +185,8 @@ private fun IdleContent(vm: RunViewModel) {
     val voice by vm.voice.collectAsStateWithLifecycle()
     val records by vm.personalRecords.collectAsStateWithLifecycle()
     val newRecords by vm.newRecords.collectAsStateWithLifecycle()
+    val splitM by vm.splitDistanceM.collectAsStateWithLifecycle()
+    val lastRun by vm.lastRun.collectAsStateWithLifecycle()
 
     val permissions = remember {
         buildList {
@@ -197,6 +215,7 @@ private fun IdleContent(vm: RunViewModel) {
         }
 
         if (newRecords.isNotEmpty()) item { RecordsCelebration(newRecords, vm::dismissRecords) }
+        lastRun?.let { last -> item { LastVideoCard(last.input.title) { vm.makeVideo(last.input, last.shot) } } }
 
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -215,6 +234,8 @@ private fun IdleContent(vm: RunViewModel) {
                 }
             }
         }
+
+        item { SplitPicker(splitM, vm::setSplitDistance) }
 
         item {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -265,6 +286,143 @@ private fun SportCard(type: String, selected: Boolean, modifier: Modifier, onCli
             Icon(typeIcon(type), null, Modifier.size(30.dp))
             Spacer(Modifier.height(4.dp))
             Text(RunViewModel.typeLabel(type), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun LastVideoCard(title: String, onMake: () -> Unit) {
+    Surface(onClick = onMake, shape = RoundedCornerShape(24.dp), color = Dark, contentColor = Color.White) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Movie, null, tint = Color.White)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Crie o vídeo da sua atividade", fontWeight = FontWeight.Bold)
+                Text(title, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+            }
+            Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+/** Progresso, erro e prévia do vídeo, com WhatsApp, salvar na galeria e compartilhar. */
+@Composable
+private fun VideoDialogs(vm: RunViewModel) {
+    val v by vm.video.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    v.progress?.let { p ->
+        AlertDialog(
+            onDismissRequest = {},
+            icon = { Icon(Icons.Filled.Movie, null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text("Criando seu vídeo") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
+                    Text("${(p * 100).toInt()}% • desenhando a rota e as parciais")
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = vm::cancelVideo) { Text("Cancelar") } },
+        )
+    }
+    v.error?.let { msg ->
+        AlertDialog(
+            onDismissRequest = vm::closeVideo,
+            title = { Text("Vídeo não criado") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = vm::closeVideo) { Text("OK") } },
+        )
+    }
+    val file = v.file ?: return
+
+    var saved by remember(file) { mutableStateOf(false) }
+    fun save() = scope.launch {
+        VideoExport.saveToGallery(context, file)
+            .onSuccess { saved = true; vm.showMessage("Vídeo salvo na galeria (Filmes/FitCrat).") }
+            .onFailure { vm.showMessage("Não foi possível salvar: ${it.message}") }
+    }
+    val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) save() else vm.showMessage("Sem permissão para salvar na galeria.")
+    }
+
+    Dialog(onDismissRequest = vm::closeVideo, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color.Black) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Seu vídeo", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    IconButton(onClick = vm::closeVideo) { Icon(Icons.Filled.Close, "Fechar", tint = Color.White) }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AndroidView(
+                        factory = { ctx ->
+                            VideoView(ctx).apply {
+                                setVideoURI(Uri.fromFile(file))
+                                setOnPreparedListener { mp -> mp.isLooping = true; start() }
+                            }
+                        },
+                        modifier = Modifier.fillMaxHeight().aspectRatio(9f / 16f),
+                    )
+                }
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ShareButton("WhatsApp", Icons.AutoMirrored.Filled.Send, Color(0xFF25D366), Modifier.weight(1f)) {
+                        if (!VideoExport.shareWhatsApp(context, file)) {
+                            vm.showMessage("WhatsApp não encontrado. Escolha outro app.")
+                            VideoExport.share(context, file)
+                        }
+                    }
+                    ShareButton(if (saved) "Salvo" else "Salvar", Icons.Filled.Download, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
+                        if (Build.VERSION.SDK_INT < 29) storage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else save()
+                    }
+                    ShareButton("Enviar", Icons.Filled.Share, Color(0xFF3A4A40), Modifier.weight(1f)) { VideoExport.share(context, file) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareButton(label: String, icon: ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = color, contentColor = Color.White, modifier = modifier) {
+        Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null)
+            Spacer(Modifier.height(4.dp))
+            Text(label, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Escolha da distância das parciais: atalhos comuns de treino + ajuste fino de 50 em 50 m. */
+@Composable
+private fun SplitPicker(value: Int, onChange: (Int) -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Parciais a cada", fontWeight = FontWeight.SemiBold)
+                    Text("Use 100-400 m para treino de tiro", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(RunMath.formatSplitDistance(value), fontSize = 26.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+            }
+            Spacer(Modifier.height(10.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf(50, 100, 200, 400, 500, 1000)) { m ->
+                    FilterChip(selected = value == m, onClick = { onChange(m) }, label = { Text(RunMath.formatSplitDistance(m)) })
+                }
+            }
+            androidx.compose.material3.Slider(
+                value = value.toFloat(),
+                onValueChange = { onChange(it.roundToInt()) },
+                valueRange = RunMath.SPLIT_MIN.toFloat()..RunMath.SPLIT_MAX.toFloat(),
+                steps = (RunMath.SPLIT_MAX - RunMath.SPLIT_MIN) / RunMath.SPLIT_STEP - 1,
+            )
+            Row {
+                Text("50 m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text("1 km", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -506,11 +664,12 @@ private fun SmallMetric(label: String, value: String, modifier: Modifier) {
 /** Progresso do km em andamento e a última parcial. */
 @Composable
 private fun CurrentKm(s: RunState) {
-    val progress by animateFloatAsState((s.currentSplitM / 1000.0).toFloat().coerceIn(0f, 1f), label = "km")
+    val progress by animateFloatAsState((s.currentSplitM / s.splitDistanceM).toFloat().coerceIn(0f, 1f), label = "split")
+    val km = s.splitDistanceM == 1000
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row {
-                Text("Km ${s.splits.size + 1}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (km) "Km ${s.splits.size + 1}" else "Parcial ${s.splits.size + 1} • ${RunMath.formatSplitDistance(s.splitDistanceM)}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${s.currentSplitM.toInt()} m • ${RunMath.formatDuration(s.currentSplitSec)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(6.dp))
@@ -521,7 +680,8 @@ private fun CurrentKm(s: RunState) {
             s.splits.lastOrNull()?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Km ${s.splits.size} em ${RunMath.formatPace(it)}",
+                    if (km) "Km ${s.splits.size} em ${RunMath.formatPace(it)}"
+                    else "Parcial ${s.splits.size}: ${RunMath.formatSplitTime(it)} (${RunMath.formatPace(RunMath.splitPace(it, s.splitDistanceM))}/km)",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -572,13 +732,17 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val cycling = isCycling(s.type)
     val summary = remember(s.route.size, s.type) { RecordsMath.summarize(s) }
+    val capture = remember { MapCapture() }
+    val scope = rememberCoroutineScope()
+    var capturing by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Box {
             RouteView(
                 s.route, follow = false,
-                modifier = Modifier.fillMaxWidth().height(320.dp)
+                modifier = Modifier.fillMaxWidth().height(380.dp)
                     .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)),
+                capture = capture,
             )
             Box(Modifier.statusBarsPadding().padding(12.dp)) {
                 Pill {
@@ -605,7 +769,36 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
                 MetricCard("Subida", "%.0f m".format(s.elevationGainM), Modifier.weight(1f))
             }
 
-            if (s.splits.isNotEmpty()) SplitsChart(s.splits, cycling)
+            // vídeo estilo Relive
+            Surface(
+                onClick = {
+                    if (capturing) return@Surface
+                    capturing = true
+                    scope.launch {
+                        val shot = capture.capture()
+                        capturing = false
+                        vm.makeVideo(vm.videoInput(s, title), shot)
+                    }
+                },
+                enabled = s.route.size >= 2,
+                shape = RoundedCornerShape(20.dp),
+                color = Dark, contentColor = Color.White,
+            ) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Movie, null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Criar vídeo da atividade", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (s.route.size >= 2) "Rota animada com as parciais • WhatsApp ou galeria" else "Rota curta demais para o vídeo",
+                            style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f),
+                        )
+                    }
+                    if (capturing) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
+                }
+            }
+
+            if (s.splits.isNotEmpty()) SplitsChart(s.splits, s.splitDistanceM, cycling)
 
             if (summary.efforts.isNotEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -658,7 +851,10 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
             }
 
             Button(
-                onClick = { vm.save(title, effort, isPublic, notes) },
+                onClick = {
+                    // guarda a foto do mapa junto, para poder gerar o vídeo depois de salvar
+                    scope.launch { vm.save(title, effort, isPublic, notes, capture.capture()) }
+                },
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth().height(58.dp),
             ) {
@@ -696,12 +892,22 @@ private fun MetricCard(label: String, value: String, modifier: Modifier, highlig
 
 /** Parciais por km em barras: quanto mais rápido, maior a barra; o km mais rápido fica em verde forte. */
 @Composable
-private fun SplitsChart(splits: List<Int>, cycling: Boolean) {
+private fun SplitsChart(splits: List<Int>, splitM: Int, cycling: Boolean) {
     val fastest = splits.min()
     val slowest = splits.max()
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Parciais", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Parciais", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("a cada ${RunMath.formatSplitDistance(splitM)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            }
+            if (splits.size > 1) {
+                val avg = splits.average()
+                Text(
+                    "Mais rápida: ${RunMath.formatSplitTime(fastest)} • média ${RunMath.formatSplitTime(avg.toInt())} • mais lenta: ${RunMath.formatSplitTime(slowest)}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             splits.forEachIndexed { i, sec ->
                 // barra proporcional à velocidade: o mais lento ainda aparece com 35%
                 val frac = if (slowest == fastest) 1f else 0.35f + 0.65f * (slowest - sec).toFloat() / (slowest - fastest)
@@ -714,10 +920,14 @@ private fun SplitsChart(splits: List<Int>, cycling: Boolean) {
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        if (cycling) "${RunMath.formatSpeedKmh(3600.0 / sec)} km/h" else RunMath.formatPace(sec),
-                        Modifier.width(76.dp), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold,
-                    )
+                    Column(Modifier.width(92.dp), horizontalAlignment = Alignment.End) {
+                        Text(RunMath.formatSplitTime(sec), fontWeight = FontWeight.Bold)
+                        Text(
+                            if (cycling) "${RunMath.formatSpeedKmh(RunMath.splitSpeedKmh(sec, splitM))} km/h"
+                            else "${RunMath.formatPace(RunMath.splitPace(sec, splitM))}/km",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

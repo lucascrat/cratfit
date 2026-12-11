@@ -136,6 +136,42 @@ class RunTrackerTest {
         assertTrue(s.route.last().elapsedMs != null)
     }
 
+    @Test fun `parciais de 200 m para treino de tiro`() {
+        val tr = RunTracker()
+        tr.start("running", t0, splitDistanceM = 200)
+        tr.walk(420) // 3 m/s: 200 m a cada ~66,7 s; 1260 m
+        val s = tr.state.value
+        assertEquals(200, s.splitDistanceM)
+        assertEquals(6, s.splits.size)
+        s.splits.forEach { assertEquals(67.0, it.toDouble(), 1.5) }
+        assertEquals(60.0, s.currentSplitM, 25.0)
+    }
+
+    @Test fun `parcial interpolada no ponto exato`() {
+        val tr = RunTracker()
+        tr.start("running", t0, splitDistanceM = 50)
+        // 10 m/s não, 4 m/s: 50 m em 12,5 s; com 1 ponto por segundo o tempo vem interpolado
+        for (s in 0..30) { tr.tick(t0 + s * 1000L); tr.onLocation(point(4.0 * s, s)) }
+        val splits = tr.state.value.splits
+        assertEquals(2, splits.size)
+        assertTrue("parcial 1 = ${splits[0]}", splits[0] in 12..13)
+        assertTrue("parcial 2 = ${splits[1]}", splits[1] in 12..13)
+    }
+
+    @Test fun `distancia de parcial fica entre 50 m e 1 km`() {
+        assertEquals(50, RunMath.clampSplit(10))
+        assertEquals(1000, RunMath.clampSplit(5000))
+        assertEquals(250, RunMath.clampSplit(240))
+        assertEquals("200 m", RunMath.formatSplitDistance(200))
+        assertEquals("1 km", RunMath.formatSplitDistance(1000))
+        assertEquals(210, RunMath.splitPace(42, 200)) // 42 s em 200 m = 3:30/km
+    }
+
+    @Test fun `voz da parcial curta`() {
+        val s = RunState(splits = listOf(42), splitDistanceM = 200)
+        assertEquals("Parcial 1, 200 metros: 42 segundos. Ritmo 3 e 30 por quilômetro.", VoiceCues.split(s))
+    }
+
     @Test fun `formatacao`() {
         assertEquals("05:07", RunMath.formatDuration(307))
         assertEquals("1:02:03", RunMath.formatDuration(3723))

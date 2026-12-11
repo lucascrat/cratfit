@@ -5,6 +5,7 @@ object VoiceCues {
 
     /** "3 quilômetros. Tempo: 16 minutos e 20 segundos. Último quilômetro: 5 minutos e 10. Ritmo médio: 5 e 26 por quilômetro." */
     fun split(s: RunState): String {
+        if (s.splitDistanceM != 1000) return shortSplit(s)
         val km = s.splits.size
         val last = s.splits.lastOrNull()
         return buildString {
@@ -13,6 +14,14 @@ object VoiceCues {
             if (last != null) append("Último quilômetro: ${pace(last)}. ")
             s.averagePaceSecPerKm?.let { append("Ritmo médio: ${pace(it)} por quilômetro.") }
         }.trim()
+    }
+
+    /** Parciais curtas (treino de tiro): "Parcial 3, 200 metros: 42 segundos. Ritmo 3 e 30 por quilômetro." */
+    fun shortSplit(s: RunState): String {
+        val n = s.splits.size
+        val sec = s.splits.lastOrNull() ?: return ""
+        val dist = if (s.splitDistanceM < 1000) "${s.splitDistanceM} metros" else "${s.splitDistanceM / 1000.0} quilômetros".replace('.', ',')
+        return "Parcial $n, $dist: ${duration(sec.toLong())}. Ritmo ${pace(RunMath.splitPace(sec, s.splitDistanceM))} por quilômetro."
     }
 
     fun duration(sec: Long): String {

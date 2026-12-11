@@ -31,6 +31,11 @@ class RecordsStore(context: Context, private val json: Json) {
         get() = prefs.getBoolean("voice_cues", true)
         set(v) = prefs.edit().putBoolean("voice_cues", v).apply()
 
+    /** Distância das parciais escolhida pelo usuário (50 m a 1 km). */
+    var splitDistanceM: Int
+        get() = com.fitcrat.app.run.RunMath.clampSplit(prefs.getInt("split_m", 1000))
+        set(v) = prefs.edit().putInt("split_m", com.fitcrat.app.run.RunMath.clampSplit(v)).apply()
+
     private fun load(): Map<String, TypeRecords> = runCatching {
         prefs.getString("records", null)?.let { json.decodeFromString(serializer, it) }
     }.getOrNull() ?: emptyMap()
