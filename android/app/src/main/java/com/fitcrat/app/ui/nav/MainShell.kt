@@ -60,7 +60,7 @@ fun MainShell(user: User, onLogout: () -> Unit) {
         // Cada tela já aplica o espaço da barra de status; sem isso ele era somado duas vezes.
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            NavigationBar(containerColor = androidx.compose.ui.graphics.Color.White, tonalElevation = 0.dp) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = current == tab.route,

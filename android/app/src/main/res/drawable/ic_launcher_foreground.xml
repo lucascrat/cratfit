@@ -6,6 +6,6 @@
     android:viewportHeight="108">
     <!-- Raio estilizado (energia / corrida) -->
     <path
-        android:fillColor="#1BDA67"
+        android:fillColor="#FFFFFF"
         android:pathData="M58,26 L38,58 L50,58 L46,82 L70,48 L57,48 Z" />
 </vector>

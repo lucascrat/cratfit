@@ -1,16 +1,25 @@
 package com.fitcrat.app.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,7 +27,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -26,7 +40,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.fitcrat.app.data.ActivityDto
+import com.fitcrat.app.nutrition.HomeMath
+import com.fitcrat.app.ui.theme.HeroImage
+import com.fitcrat.app.ui.theme.Photos
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -50,13 +70,22 @@ fun HomeScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            "${com.fitcrat.app.nutrition.HomeMath.greeting(java.time.LocalTime.now().hour)}, ${name?.substringBefore(' ') ?: "atleta"}!",
-            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-        )
+        // ---- topo com foto ----
+        HeroImage(Photos.Runner, height = 190.dp) {
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                Text(
+                    DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale("pt", "BR")).format(LocalDate.now()).replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f),
+                )
+                Text(
+                    "${HomeMath.greeting(java.time.LocalTime.now().hour)}, ${name?.substringBefore(' ') ?: "atleta"}!",
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White,
+                )
+            }
+        }
 
         ui.error?.let {
             Text("Sem dados agora: $it", color = MaterialTheme.colorScheme.error)
@@ -64,37 +93,23 @@ fun HomeScreen(
         }
 
         if (ui.profileLoaded && ui.profile?.weight_kg == null) {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(12.dp)) {
+            Card(onClick = onOpenProfile, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Text("Complete seu perfil", fontWeight = FontWeight.Bold)
-                    Text("Com peso, altura e objetivo o app calcula suas metas de calorias.", style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = onOpenProfile) { Text("Abrir perfil") }
+                    Text("Com peso, altura e objetivo o app calcula suas metas de calorias. Toque para abrir.", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
 
-        Card(onClick = onOpenPersonal, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Personal IA", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text("Tire dúvidas e peça treinos personalizados, 24h.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        Card(onClick = onOpenFasting, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Jejum intermitente", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text("Cronômetro, etapas do corpo e histórico.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        Card(onClick = onOpenSocial, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Comunidade", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text("Feed de atividades, comunidades e eventos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
         CaloriesCard(ui)
+
+        // ---- atalhos ----
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Shortcut("Personal IA", onOpenPersonal, Modifier.weight(1f), photo = Photos.Coach)
+            Shortcut("Jejum", onOpenFasting, Modifier.weight(1f), icon = Icons.Filled.Timer)
+            Shortcut("Comunidade", onOpenSocial, Modifier.weight(1f), icon = Icons.Filled.Groups)
+        }
+
         WeekCard(ui)
 
         ui.lastRun?.let { LastCard("Última atividade", it) }
@@ -103,23 +118,46 @@ fun HomeScreen(
 }
 
 @Composable
+private fun Shortcut(label: String, onClick: () -> Unit, modifier: Modifier, photo: String? = null, icon: ImageVector? = null) {
+    Card(onClick = onClick, modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().height(86.dp).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                if (photo != null) {
+                    AsyncImage(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else if (icon != null) {
+                    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+                        Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    }
+                }
+            }
+            Text(label, Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
 private fun CaloriesCard(ui: HomeUi) {
     val eaten = ui.totals.calories.roundToInt()
     val goal = ui.goals.calories
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Hoje", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("$eaten / $goal kcal", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            LinearProgressIndicator(progress = { (eaten.toFloat() / goal).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+    // cartão verde cheio: o destaque principal da tela
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Hoje", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+            Text("$eaten / $goal kcal", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            LinearProgressIndicator(
+                progress = { (eaten.toFloat() / goal).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                color = Color.White, trackColor = Color.White.copy(alpha = 0.3f),
+            )
             Text(
                 if (eaten <= goal) "Restam ${goal - eaten} kcal" else "${eaten - goal} kcal acima da meta",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "P ${ui.totals.protein.roundToInt()}/${ui.goals.protein}g • C ${ui.totals.carbs.roundToInt()}/${ui.goals.carbs}g • G ${ui.totals.fats.roundToInt()}/${ui.goals.fats}g",
-                style = MaterialTheme.typography.bodySmall,
+                "P ${ui.totals.protein.roundToInt()}/${ui.goals.protein}g  •  C ${ui.totals.carbs.roundToInt()}/${ui.goals.carbs}g  •  G ${ui.totals.fats.roundToInt()}/${ui.goals.fats}g",
+                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f),
             )
-            Text("Água: ${ui.waterMl} / ${ui.goals.waterMl} ml", style = MaterialTheme.typography.bodySmall)
+            Text("Água: ${ui.waterMl} / ${ui.goals.waterMl} ml", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
         }
     }
 }
@@ -127,8 +165,8 @@ private fun CaloriesCard(ui: HomeUi) {
 @Composable
 private fun WeekCard(ui: HomeUi) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Esta semana", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Esta semana", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Stat("%.1f km".format(Locale.US, ui.week.runKm), if (ui.week.runs == 1) "1 corrida" else "${ui.week.runs} corridas")
                 Stat("${ui.week.workouts}", "treinos")
@@ -141,7 +179,7 @@ private fun WeekCard(ui: HomeUi) {
 @Composable
 private fun Stat(value: String, label: String) {
     Column {
-        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -149,9 +187,9 @@ private fun Stat(value: String, label: String) {
 @Composable
 private fun LastCard(heading: String, a: ActivityDto) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(a.title ?: "Atividade", fontWeight = FontWeight.Bold)
+            Text(a.title ?: "Atividade", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             val dist = if (a.type != "gym" && a.distanceKm > 0) "%.2f km • ".format(Locale.US, a.distanceKm) else ""
             Text(
                 "${a.created_at?.take(10) ?: ""} • $dist${a.duration_seconds / 60} min • ${a.calories} kcal",
