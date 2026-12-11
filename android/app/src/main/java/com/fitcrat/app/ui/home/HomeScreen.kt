@@ -130,7 +130,7 @@ private fun WeekCard(ui: HomeUi) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Esta semana", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Stat("%.1f km".format(Locale.US, ui.week.runKm), "${ui.week.runs} corridas")
+                Stat("%.1f km".format(Locale.US, ui.week.runKm), if (ui.week.runs == 1) "1 corrida" else "${ui.week.runs} corridas")
                 Stat("${ui.week.workouts}", "treinos")
                 Stat("${ui.week.kcalBurned}", "kcal gastas")
             }
