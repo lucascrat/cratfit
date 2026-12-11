@@ -1,0 +1,31 @@
+package com.fitcrat.app
+
+import android.app.Application
+import android.content.Context
+import com.fitcrat.app.data.ApiClient
+import com.fitcrat.app.data.AuthRepository
+import com.fitcrat.app.data.TokenStore
+import kotlinx.serialization.json.Json
+
+/** Container de dependências simples (sem framework de DI por enquanto). */
+class AppContainer(context: Context) {
+    val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true          // a API devolve NUMERIC do Postgres como string
+        coerceInputValues = true
+        explicitNulls = false
+    }
+    val tokens = TokenStore(context, json)
+    val apiClient = ApiClient(tokens, json)
+    val auth = AuthRepository(apiClient, tokens)
+}
+
+class FitCratApp : Application() {
+    lateinit var container: AppContainer
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        container = AppContainer(this)
+    }
+}

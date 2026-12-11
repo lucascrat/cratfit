@@ -13,8 +13,8 @@
 import 'dotenv/config';
 import pg from 'pg';
 
-const DB_URL = process.env.DATABASE_URL ||
-  'postgres://postgres:QgvpSkSX212FO6kvfgW5gxdFIm3EtW0BOgZ6Pzb0ObiXlttf06I8ksbfBWIS7rtA@187.77.230.251:5434/postgres';
+const DB_URL = process.env.DATABASE_URL;
+if (!DB_URL) throw new Error('DATABASE_URL is required');
 
 const pool = new pg.Pool({ connectionString: DB_URL, ssl: false });
 

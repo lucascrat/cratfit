@@ -1,0 +1,48 @@
+package com.fitcrat.app.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.IOException
+
+class AuthRepository(private val client: ApiClient, private val tokens: TokenStore) {
+
+    private val _user = MutableStateFlow(
+        if (tokens.accessToken != null || tokens.refreshToken != null) tokens.loadUser() else null
+    )
+    /** Usuário logado (null = deslogado). Restaurado do armazenamento no start do app. */
+    val user: StateFlow<User?> = _user.asStateFlow()
+
+    suspend fun login(email: String, password: String): Result<User> =
+        authCall { client.api.login(LoginRequest(email.trim().lowercase(), password)) }
+
+    suspend fun register(name: String, email: String, password: String): Result<User> =
+        authCall { client.api.register(RegisterRequest(email.trim().lowercase(), password, name.trim().ifEmpty { null })) }
+
+    suspend fun loginWithGoogle(idToken: String): Result<User> =
+        authCall { client.api.google(GoogleRequest(idToken)) }
+
+    fun logout() {
+        tokens.clear()
+        _user.value = null
+    }
+
+    private suspend fun authCall(
+        block: suspend () -> retrofit2.Response<Envelope<AuthData>>,
+    ): Result<User> = try {
+        val resp = block()
+        val data = resp.body()?.data
+        if (resp.isSuccessful && data != null) {
+            tokens.saveTokens(data.session.access_token, data.session.refresh_token)
+            tokens.saveUser(data.user)
+            _user.value = data.user
+            Result.success(data.user)
+        } else {
+            Result.failure(Exception(client.errorMessage(resp)))
+        }
+    } catch (_: IOException) {
+        Result.failure(Exception("Sem conexão com o servidor. Verifique sua internet."))
+    } catch (e: Exception) {
+        Result.failure(Exception(e.message ?: "Erro inesperado"))
+    }
+}

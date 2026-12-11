@@ -7,9 +7,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Config
-const R2_ACCOUNT_ID = "b94b59f6ac6870ef08ad4ea5384fc042";
-const R2_ACCESS_KEY_ID = "372bdcdff20f2696c0e139f91b04803e";
-const R2_SECRET_ACCESS_KEY = "ea84b1e1ade3f2a2cefae64e143171e47232ecc7fce0c2ebe6e8d23fa4a41348";
+const R2_ACCOUNT_ID = process.env.R2_ACCOUNT_ID;
+const R2_ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID;
+const R2_SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY;
 const BUCKET_NAME = "hldesenvolvedor";
 const PREFIX = "treinos_v2/";
 

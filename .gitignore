@@ -1,4 +1,4 @@
-# Dependencies
+﻿# Dependencies
 node_modules/
 .pnp
 .pnp.js
@@ -16,8 +16,8 @@ build/
 .env.*.local
 
 # Android / iOS (Capacitor)
-android/
-ios/
+app/android/
+app/ios/
 
 # Logs
 *.log
@@ -38,3 +38,14 @@ upload-env.cjs
 
 # Coverage
 coverage/
+
+# secrets / coolify dumps
+.env
+.env.*
+!.env.example
+app/envs*.json
+app/apps*.json
+app/env_payload.json
+*.keystore
+*.jks
+local.properties

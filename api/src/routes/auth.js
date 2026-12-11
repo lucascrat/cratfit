@@ -6,7 +6,6 @@ const {
     registerSchema,
     loginSchema,
     googleAuthSchema,
-    appleAuthSchema,
     refreshSchema,
 } = require('../lib/schemas');
 
@@ -84,25 +83,45 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+// Verifica o id_token junto ao Google (tokeninfo) e confere audience e e-mail verificado.
+// GOOGLE_CLIENT_IDS: lista separada por vírgula com os client IDs aceitos (Web/Android).
+async function verifyGoogleIdToken(idToken) {
+    const allowed = (process.env.GOOGLE_CLIENT_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (allowed.length === 0) throw Object.assign(new Error('Google login not configured'), { status: 503 });
+
+    const resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    if (!resp.ok) throw Object.assign(new Error('Invalid Google token'), { status: 401 });
+    const info = await resp.json();
+
+    if (!allowed.includes(info.aud)) throw Object.assign(new Error('Invalid Google token audience'), { status: 401 });
+    if (String(info.email_verified) !== 'true' || !info.email) {
+        throw Object.assign(new Error('Google email not verified'), { status: 401 });
+    }
+    return { email: String(info.email).toLowerCase(), sub: info.sub, name: info.name, picture: info.picture };
+}
+
 // POST /auth/google
-// AVISO: Esta rota confia no e-mail enviado pelo cliente sem verificar o id_token com a API do
-// Google. Em produção, use google-auth-library para validar o token antes de criar/logar o usuário.
 router.post('/google', validate(googleAuthSchema), async (req, res, next) => {
     try {
-        const { id_token, email, name, photo } = req.body;
+        const { id_token } = req.body;
+        if (!id_token) return res.status(400).json({ error: 'id_token is required' });
 
-        let result = await query('SELECT * FROM users WHERE email = $1', [email]);
+        let g;
+        try { g = await verifyGoogleIdToken(id_token); }
+        catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
+
+        let result = await query('SELECT * FROM users WHERE email = $1', [g.email]);
         let user = result.rows[0];
 
         if (!user) {
             result = await query(
                 `INSERT INTO users (email, name, avatar_url, google_id)
                  VALUES ($1, $2, $3, $4) RETURNING *`,
-                [email, name || null, photo || null, id_token || null]
+                [g.email, g.name || null, g.picture || null, g.sub]
             );
             user = result.rows[0];
-        } else if (!user.google_id && id_token) {
-            await query('UPDATE users SET google_id = $1 WHERE id = $2', [id_token, user.id]);
+        } else if (!user.google_id) {
+            await query('UPDATE users SET google_id = $1 WHERE id = $2', [g.sub, user.id]);
         }
 
         const tokens = generateTokens(user.id, user.email);
@@ -124,37 +143,10 @@ router.post('/google', validate(googleAuthSchema), async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
-// POST /auth/apple
-// AVISO: Esta rota confia no e-mail enviado pelo cliente sem verificar o identity_token com a Apple.
-// Em produção, valide o JWT usando as chaves públicas da Apple (https://appleid.apple.com/auth/keys).
-router.post('/apple', validate(appleAuthSchema), async (req, res, next) => {
-    try {
-        const { identity_token, email, name } = req.body;
-
-        let result = await query('SELECT * FROM users WHERE email = $1', [email]);
-        let user = result.rows[0];
-
-        if (!user) {
-            result = await query(
-                `INSERT INTO users (email, name, apple_id) VALUES ($1, $2, $3) RETURNING *`,
-                [email, name || null, identity_token || null]
-            );
-            user = result.rows[0];
-        }
-
-        const tokens = generateTokens(user.id, user.email);
-        await query('UPDATE users SET refresh_token = $1 WHERE id = $2', [tokens.refreshToken, user.id]);
-
-        delete user.password_hash;
-        delete user.refresh_token;
-
-        res.json({
-            data: { user, session: { access_token: tokens.accessToken, refresh_token: tokens.refreshToken } },
-            error: null,
-        });
-    } catch (err) { next(err); }
+// POST /auth/apple — desativado: o token da Apple não é verificado e o app é só Android.
+router.post('/apple', (req, res) => {
+    res.status(501).json({ error: 'Apple sign-in is not supported' });
 });
-
 // POST /auth/refresh
 router.post('/refresh', validate(refreshSchema), async (req, res, next) => {
     try {

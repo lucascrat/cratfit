@@ -1,0 +1,131 @@
+package com.fitcrat.app.data
+
+import com.fitcrat.app.BuildConfig
+import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Authenticator
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.Route
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.http.Body
+import retrofit2.http.POST
+import java.util.concurrent.TimeUnit
+
+interface FitcratApi {
+    @POST("auth/login")
+    suspend fun login(@Body body: LoginRequest): retrofit2.Response<Envelope<AuthData>>
+
+    @POST("auth/register")
+    suspend fun register(@Body body: RegisterRequest): retrofit2.Response<Envelope<AuthData>>
+
+    @POST("auth/google")
+    suspend fun google(@Body body: GoogleRequest): retrofit2.Response<Envelope<AuthData>>
+}
+
+class ApiClient(private val tokens: TokenStore, val json: Json) {
+
+    private val baseUrl = BuildConfig.API_BASE_URL
+
+    /** Cliente simples (sem authenticator) usado só para renovar o token. */
+    private val refreshClient = OkHttpClient.Builder()
+        .callTimeout(20, TimeUnit.SECONDS)
+        .build()
+
+    private val authInterceptor = Interceptor { chain ->
+        val token = tokens.accessToken
+        val request = if (token != null) {
+            chain.request().newBuilder().header("Authorization", "Bearer $token").build()
+        } else chain.request()
+        chain.proceed(request)
+    }
+
+    /** Em 401 tenta renovar o token uma vez e repete a requisição. */
+    private val authenticator = object : Authenticator {
+        override fun authenticate(route: Route?, response: Response): Request? {
+            if (response.request.url.encodedPath.contains("/auth/")) return null
+            if (responseCount(response) >= 2) return null
+
+            synchronized(this) {
+                val sent = response.request.header("Authorization")?.removePrefix("Bearer ")
+                val current = tokens.accessToken
+                // Outra requisição já renovou o token enquanto esta esperava.
+                if (current != null && current != sent) return withToken(response.request, current)
+
+                val renewed = refresh() ?: return null
+                return withToken(response.request, renewed)
+            }
+        }
+
+        private fun withToken(request: Request, token: String) =
+            request.newBuilder().header("Authorization", "Bearer $token").build()
+
+        private fun responseCount(response: Response): Int {
+            var r: Response? = response
+            var n = 1
+            while (r?.priorResponse != null) { n++; r = r.priorResponse }
+            return n
+        }
+    }
+
+    /** Retorna o novo access token, ou null se o refresh falhou. Só limpa a sessão se o servidor recusar. */
+    private fun refresh(): String? {
+        val refreshToken = tokens.refreshToken ?: return null
+        val body = """{"refresh_token":${json.encodeToString(kotlinx.serialization.serializer<String>(), refreshToken)}}"""
+            .toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url(baseUrl + "auth/refresh").post(body).build()
+        return try {
+            refreshClient.newCall(request).execute().use { resp ->
+                if (resp.code == 401 || resp.code == 403) { tokens.clear(); return null }
+                if (!resp.isSuccessful) return null
+                val data = json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject["data"]?.jsonObject
+                    ?: return null
+                val access = data["access_token"]?.jsonPrimitive?.content ?: return null
+                val newRefresh = data["refresh_token"]?.jsonPrimitive?.content ?: refreshToken
+                tokens.saveTokens(access, newRefresh)
+                access
+            }
+        } catch (_: Exception) {
+            null // sem rede: mantém a sessão
+        }
+    }
+
+    private val okHttp = OkHttpClient.Builder()
+        .addInterceptor(authInterceptor)
+        .authenticator(authenticator)
+        .apply {
+            if (BuildConfig.DEBUG) {
+                addInterceptor(HttpLoggingInterceptor().apply {
+                    level = HttpLoggingInterceptor.Level.BASIC
+                    redactHeader("Authorization")
+                })
+            }
+        }
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    val api: FitcratApi = Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(okHttp)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+        .create(FitcratApi::class.java)
+
+    /** Extrai a mensagem { "error": "..." } de uma resposta de erro da API. */
+    fun errorMessage(resp: retrofit2.Response<*>): String {
+        val raw = resp.errorBody()?.string().orEmpty()
+        val msg = runCatching {
+            (json.parseToJsonElement(raw) as? JsonObject)?.get("error")?.jsonPrimitive?.content
+        }.getOrNull()
+        return msg ?: "Erro ${resp.code()}"
+    }
+}

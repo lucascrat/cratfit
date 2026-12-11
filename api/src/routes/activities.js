@@ -62,10 +62,12 @@ router.get('/range', requireAuth, async (req, res, next) => {
 });
 
 // GET /activities/:id
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', optionalAuth, async (req, res, next) => {
     try {
         const result = await query('SELECT * FROM activities WHERE id = $1', [req.params.id]);
         if (!result.rows[0]) return res.status(404).json({ error: 'Activity not found' });
+        const act = result.rows[0];
+        if (!act.is_public && act.user_id !== req.user?.id) return res.status(404).json({ error: 'Activity not found' });
         res.json({ data: result.rows[0], error: null });
     } catch (err) { next(err); }
 });

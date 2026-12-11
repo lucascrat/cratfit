@@ -1,20 +1,23 @@
 const { Pool } = require('pg');
 
-// Public VPS address — always stable regardless of Docker network changes
-const PUBLIC_DB_URL = 'postgres://postgres:QgvpSkSX212FO6kvfgW5gxdFIm3EtW0BOgZ6Pzb0ObiXlttf06I8ksbfBWIS7rtA@187.77.230.251:5434/postgres';
+// Optional stable fallback address, set via env (never hardcode credentials).
+const PUBLIC_DB_URL = process.env.PUBLIC_DATABASE_URL || null;
 
 // Use the configured URL, but fall back to public if it looks like an
 // internal Coolify hostname (long alphanumeric, no dots) that may change
 // whenever the DB container is recreated.
 function resolveDbUrl() {
     const url = process.env.DATABASE_URL;
-    if (!url) return PUBLIC_DB_URL;
+    if (!url) {
+        if (PUBLIC_DB_URL) return PUBLIC_DB_URL;
+        throw new Error('DATABASE_URL is not set');
+    }
 
     try {
         const { hostname } = new URL(url);
         // Internal Coolify hostnames are ~24-char alphanumeric strings with no dots
         const isInternal = /^[a-z0-9]{16,}$/.test(hostname);
-        if (isInternal) {
+        if (isInternal && PUBLIC_DB_URL) {
             console.warn(`[DB] Internal hostname "${hostname}" detected — using public VPS URL as fallback`);
             return PUBLIC_DB_URL;
         }

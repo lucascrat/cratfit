@@ -1,0 +1,30 @@
+package com.fitcrat.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.fitcrat.app.ui.auth.AuthViewModel
+import com.fitcrat.app.ui.auth.LoginScreen
+import com.fitcrat.app.ui.nav.MainShell
+import com.fitcrat.app.ui.theme.FitCratTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            FitCratTheme {
+                val authVm: AuthViewModel = viewModel(factory = AuthViewModel.Factory)
+                val user = authVm.user.collectAsStateWithLifecycle().value
+                if (user == null) {
+                    LoginScreen(authVm)
+                } else {
+                    MainShell(user = user, onLogout = authVm::logout)
+                }
+            }
+        }
+    }
+}
