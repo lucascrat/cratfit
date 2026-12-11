@@ -32,6 +32,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.fitcrat.app.data.User
+import com.fitcrat.app.ui.fasting.FastingScreen
 import com.fitcrat.app.ui.gym.GymScreen
 import com.fitcrat.app.ui.home.HomeScreen
 import com.fitcrat.app.ui.personal.PersonalScreen
@@ -83,8 +84,10 @@ fun MainShell(user: User, onLogout: () -> Unit) {
                     user.name,
                     onOpenProfile = { nav.navigate(Tab.Profile.route) { launchSingleTop = true } },
                     onOpenPersonal = { nav.navigate("personal") { launchSingleTop = true } },
+                    onOpenFasting = { nav.navigate("fasting") { launchSingleTop = true } },
                 )
             }
+            composable("fasting") { FastingScreen(onBack = { nav.popBackStack() }) }
             composable("personal") { PersonalScreen(onBack = { nav.popBackStack() }) }
             composable(Tab.Run.route) { RunScreen() }
             composable(Tab.Nutrition.route) { NutritionScreen() }
