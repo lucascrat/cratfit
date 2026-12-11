@@ -22,6 +22,21 @@ class AuthRepository(private val client: ApiClient, private val tokens: TokenSto
     suspend fun loginWithGoogle(idToken: String): Result<User> =
         authCall { client.api.google(GoogleRequest(idToken)) }
 
+    /** Marca o cadastro de perfil como concluído (PUT /users/me) e atualiza o usuário local. */
+    suspend fun completeOnboarding(): Result<Unit> = try {
+        val resp = client.api.updateMe(UpdateMeRequest(onboarding_completed = true))
+        val updated = resp.body()?.data
+        if (resp.isSuccessful && updated != null) {
+            tokens.saveUser(updated)
+            _user.value = updated
+            Result.success(Unit)
+        } else Result.failure(Exception(client.errorMessage(resp)))
+    } catch (_: IOException) {
+        Result.failure(Exception("Sem conexão com o servidor."))
+    } catch (e: Exception) {
+        Result.failure(Exception(e.message ?: "Erro inesperado"))
+    }
+
     fun logout() {
         tokens.clear()
         _user.value = null

@@ -30,3 +30,6 @@ data class RegisterRequest(val email: String, val password: String, val name: St
 
 @Serializable
 data class GoogleRequest(val id_token: String)
+
+@Serializable
+data class UpdateMeRequest(val onboarding_completed: Boolean)

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fitcrat.app.ui.auth.AuthViewModel
 import com.fitcrat.app.ui.auth.LoginScreen
 import com.fitcrat.app.ui.nav.MainShell
+import com.fitcrat.app.ui.onboarding.OnboardingScreen
 import com.fitcrat.app.ui.theme.FitCratTheme
 
 class MainActivity : ComponentActivity() {
@@ -21,6 +22,8 @@ class MainActivity : ComponentActivity() {
                 val user = authVm.user.collectAsStateWithLifecycle().value
                 if (user == null) {
                     LoginScreen(authVm)
+                } else if (user.onboarding_completed != true) {
+                    OnboardingScreen(onLogout = authVm::logout)
                 } else {
                     MainShell(user = user, onLogout = authVm::logout)
                 }

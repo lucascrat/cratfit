@@ -67,6 +67,9 @@ interface FitcratApi {
     @GET("nutrition/foods/popular")
     suspend fun popularFoods(@Query("limit") limit: Int = 12): retrofit2.Response<Envelope<List<FoodDto>>>
 
+    @PUT("users/me")
+    suspend fun updateMe(@Body body: UpdateMeRequest): retrofit2.Response<Envelope<User>>
+
     @GET("training/profile")
     suspend fun profile(): retrofit2.Response<Envelope<ProfileDto>>
 
