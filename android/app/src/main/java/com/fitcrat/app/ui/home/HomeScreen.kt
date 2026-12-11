@@ -36,6 +36,7 @@ fun HomeScreen(
     onOpenProfile: () -> Unit,
     onOpenPersonal: () -> Unit,
     onOpenFasting: () -> Unit,
+    onOpenSocial: () -> Unit,
     vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -83,6 +84,13 @@ fun HomeScreen(
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Jejum intermitente", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Text("Cronômetro, etapas do corpo e histórico.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        Card(onClick = onOpenSocial, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("Comunidade", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Feed de atividades, comunidades e eventos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 

@@ -37,6 +37,7 @@ import com.fitcrat.app.ui.gym.GymScreen
 import com.fitcrat.app.ui.home.HomeScreen
 import com.fitcrat.app.ui.personal.PersonalScreen
 import com.fitcrat.app.ui.profile.ProfileScreen
+import com.fitcrat.app.ui.social.SocialScreen
 import com.fitcrat.app.ui.nutrition.NutritionScreen
 import com.fitcrat.app.ui.run.RunScreen
 
@@ -85,8 +86,10 @@ fun MainShell(user: User, onLogout: () -> Unit) {
                     onOpenProfile = { nav.navigate(Tab.Profile.route) { launchSingleTop = true } },
                     onOpenPersonal = { nav.navigate("personal") { launchSingleTop = true } },
                     onOpenFasting = { nav.navigate("fasting") { launchSingleTop = true } },
+                    onOpenSocial = { nav.navigate("social") { launchSingleTop = true } },
                 )
             }
+            composable("social") { SocialScreen(onBack = { nav.popBackStack() }) }
             composable("fasting") { FastingScreen(onBack = { nav.popBackStack() }) }
             composable("personal") { PersonalScreen(onBack = { nav.popBackStack() }) }
             composable(Tab.Run.route) { RunScreen() }

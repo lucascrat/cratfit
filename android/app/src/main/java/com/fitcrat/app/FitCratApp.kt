@@ -10,6 +10,7 @@ import com.fitcrat.app.data.GymRepository
 import com.fitcrat.app.data.NutritionRepository
 import com.fitcrat.app.data.PersonalRepository
 import com.fitcrat.app.data.ProfileRepository
+import com.fitcrat.app.data.SocialRepository
 import com.fitcrat.app.data.PendingActivityStore
 import com.fitcrat.app.data.TokenStore
 import com.fitcrat.app.run.RunTracker
@@ -33,6 +34,7 @@ class AppContainer(context: Context) {
     val profile = ProfileRepository(apiClient)
     val personal = PersonalRepository(apiClient)
     val fasting = FastingStore(context, json)
+    val social = SocialRepository(apiClient)
 }
 
 class FitCratApp : Application() {

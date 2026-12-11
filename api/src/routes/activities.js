@@ -4,6 +4,16 @@ const { requireAuth, optionalAuth } = require('../middleware/auth');
 
 const router = Router();
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Atividade visível ao usuário (pública ou dele). Null se não existir, for privada de outro ou o id for inválido. */
+async function visibleActivity(id, userId) {
+    if (!UUID_RE.test(id)) return null;
+    const r = await query('SELECT user_id, is_public FROM activities WHERE id = $1', [id]);
+    const a = r.rows[0];
+    return a && (a.is_public || a.user_id === userId) ? a : null;
+}
+
 // POST /activities
 router.post('/', requireAuth, async (req, res, next) => {
     try {
@@ -39,9 +49,12 @@ router.get('/mine', requireAuth, async (req, res, next) => {
 router.get('/feed', optionalAuth, async (req, res, next) => {
     try {
         const limit = parseInt(req.query.limit) || 20;
+        // liked_by_me: o app precisa saber se o usuário logado já curtiu cada atividade.
         const result = await query(
-            'SELECT * FROM feed_activities ORDER BY created_at DESC LIMIT $1',
-            [limit]
+            `SELECT f.*,
+                    EXISTS (SELECT 1 FROM activity_likes al WHERE al.activity_id = f.id AND al.user_id = $2::uuid) AS liked_by_me
+             FROM feed_activities f ORDER BY f.created_at DESC LIMIT $1`,
+            [Math.min(limit, 100), req.user?.id || null]
         );
         res.json({ data: result.rows, error: null });
     } catch (err) { next(err); }
@@ -76,6 +89,7 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
 router.post('/:id/like', requireAuth, async (req, res, next) => {
     try {
         const { id } = req.params;
+        if (!(await visibleActivity(id, req.user.id))) return res.status(404).json({ error: 'Activity not found' });
         const existing = await query(
             'SELECT id FROM activity_likes WHERE activity_id = $1 AND user_id = $2',
             [id, req.user.id]
@@ -106,8 +120,9 @@ router.get('/:id/likes/count', async (req, res, next) => {
 });
 
 // GET /activities/:id/comments
-router.get('/:id/comments', async (req, res, next) => {
+router.get('/:id/comments', optionalAuth, async (req, res, next) => {
     try {
+        if (!(await visibleActivity(req.params.id, req.user?.id))) return res.status(404).json({ error: 'Activity not found' });
         const result = await query(
             `SELECT ac.*, u.id as user_id, u.name, u.avatar_url
              FROM activity_comments ac
@@ -134,7 +149,9 @@ router.get('/:id/comments', async (req, res, next) => {
 // POST /activities/:id/comments
 router.post('/:id/comments', requireAuth, async (req, res, next) => {
     try {
-        const { content } = req.body;
+        const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+        if (!content || content.length > 500) return res.status(400).json({ error: 'Comentário deve ter de 1 a 500 caracteres' });
+        if (!(await visibleActivity(req.params.id, req.user.id))) return res.status(404).json({ error: 'Activity not found' });
         const result = await query(
             'INSERT INTO activity_comments (activity_id, user_id, content) VALUES ($1, $2, $3) RETURNING *',
             [req.params.id, req.user.id, content]

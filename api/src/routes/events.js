@@ -1,20 +1,21 @@
 const { Router } = require('express');
 const { query } = require('../config/database');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, optionalAuth } = require('../middleware/auth');
 
 const router = Router();
 
 // GET /events
-router.get('/', async (req, res, next) => {
+router.get('/', optionalAuth, async (req, res, next) => {
     try {
         const limit = parseInt(req.query.limit) || 20;
         const result = await query(
             `SELECT e.*,
-                    (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'confirmed') AS participants_count
+                    (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'confirmed') AS participants_count,
+                    EXISTS (SELECT 1 FROM event_participants ep WHERE ep.event_id = e.id AND ep.user_id = $2::uuid AND ep.status = 'confirmed') AS joined_by_me
              FROM events e
              WHERE e.event_date >= NOW()
              ORDER BY e.event_date ASC LIMIT $1`,
-            [limit]
+            [Math.min(limit, 100), req.user?.id || null]
         );
         // Shape to match Supabase nested format
         const data = result.rows.map(r => ({
@@ -44,6 +45,17 @@ router.get('/:id', async (req, res, next) => {
 // POST /events/:id/join
 router.post('/:id/join', requireAuth, async (req, res, next) => {
     try {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) return res.status(404).json({ error: 'Event not found' });
+        const ev = await query(
+            `SELECT e.event_date, e.max_participants,
+                    (SELECT COUNT(*) FROM event_participants ep WHERE ep.event_id = e.id AND ep.status = 'confirmed') AS n
+             FROM events e WHERE e.id = $1`,
+            [req.params.id]
+        );
+        const e = ev.rows[0];
+        if (!e) return res.status(404).json({ error: 'Event not found' });
+        if (e.event_date && new Date(e.event_date) < new Date()) return res.status(400).json({ error: 'Este evento já aconteceu' });
+        if (e.max_participants && parseInt(e.n) >= e.max_participants) return res.status(409).json({ error: 'Evento lotado' });
         const result = await query(
             `INSERT INTO event_participants (event_id, user_id, status) VALUES ($1, $2, 'confirmed') RETURNING *`,
             [req.params.id, req.user.id]

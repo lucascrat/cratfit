@@ -67,6 +67,39 @@ interface FitcratApi {
     @GET("nutrition/foods/popular")
     suspend fun popularFoods(@Query("limit") limit: Int = 12): retrofit2.Response<Envelope<List<FoodDto>>>
 
+    @GET("activities/feed")
+    suspend fun feed(@Query("limit") limit: Int = 30): retrofit2.Response<Envelope<List<FeedItemDto>>>
+
+    @POST("activities/{id}/like")
+    suspend fun like(@Path("id") id: String): retrofit2.Response<Envelope<LikeResult>>
+
+    @GET("activities/{id}/comments")
+    suspend fun comments(@Path("id") id: String): retrofit2.Response<Envelope<List<CommentDto>>>
+
+    @POST("activities/{id}/comments")
+    suspend fun addComment(@Path("id") id: String, @Body body: CommentRequest): retrofit2.Response<Envelope<JsonElement>>
+
+    @GET("communities")
+    suspend fun communities(): retrofit2.Response<Envelope<List<CommunityDto>>>
+
+    @GET("communities/mine")
+    suspend fun myCommunities(): retrofit2.Response<Envelope<List<MyCommunityDto>>>
+
+    @POST("communities/{id}/join")
+    suspend fun joinCommunity(@Path("id") id: String): retrofit2.Response<Envelope<JsonElement>>
+
+    @DELETE("communities/{id}/leave")
+    suspend fun leaveCommunity(@Path("id") id: String): retrofit2.Response<Envelope<JsonElement>>
+
+    @GET("events")
+    suspend fun events(): retrofit2.Response<Envelope<List<EventDto>>>
+
+    @POST("events/{id}/join")
+    suspend fun joinEvent(@Path("id") id: String): retrofit2.Response<Envelope<JsonElement>>
+
+    @DELETE("events/{id}/leave")
+    suspend fun leaveEvent(@Path("id") id: String): retrofit2.Response<Envelope<JsonElement>>
+
     @POST("ai/personal/chat")
     suspend fun personalChat(@Body body: ChatRequest): retrofit2.Response<Envelope<ChatReply>>
 

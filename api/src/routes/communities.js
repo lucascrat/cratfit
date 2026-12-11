@@ -61,6 +61,10 @@ router.get('/:id', async (req, res, next) => {
 // POST /communities/:id/join
 router.post('/:id/join', requireAuth, async (req, res, next) => {
     try {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) return res.status(404).json({ error: 'Community not found' });
+        const c = await query('SELECT is_private FROM communities WHERE id = $1', [req.params.id]);
+        if (!c.rows[0]) return res.status(404).json({ error: 'Community not found' });
+        if (c.rows[0].is_private) return res.status(403).json({ error: 'Comunidade privada: entrada somente por convite' });
         const result = await query(
             'INSERT INTO community_members (community_id, user_id) VALUES ($1, $2) RETURNING *',
             [req.params.id, req.user.id]
