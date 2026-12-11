@@ -13,6 +13,7 @@ import com.fitcrat.app.data.CreateActivityRequest
 import com.fitcrat.app.data.ExerciseDto
 import com.fitcrat.app.data.GymRepository
 import com.fitcrat.app.data.MuscleGroupDto
+import com.fitcrat.app.data.ProfileRepository
 import com.fitcrat.app.data.SaveResult
 import com.fitcrat.app.gym.GymMath
 import com.fitcrat.app.gym.WorkoutDraft
@@ -41,6 +42,7 @@ class GymViewModel(
     context: Context,
     private val gym: GymRepository,
     private val activities: ActivityRepository,
+    private val profiles: ProfileRepository,
     private val json: Json,
 ) : ViewModel() {
 
@@ -115,7 +117,7 @@ class GymViewModel(
                 distance_km = 0.0,
                 duration_seconds = seconds,
                 pace = "0:00",
-                calories = GymMath.calories(seconds),
+                calories = GymMath.calories(seconds, profiles.profile.value?.weight_kg ?: 70.0),
                 elevation_gain_m = 0.0,
                 route_data = emptyList(),
                 is_public = false,
@@ -142,6 +144,7 @@ class GymViewModel(
         viewModelScope.launch {
             queries.debounce(300).distinctUntilChanged().collect { reloadLibrary() }
         }
+        viewModelScope.launch { if (profiles.profile.value == null) profiles.load() }
         loadHistory()
     }
 
@@ -176,7 +179,7 @@ class GymViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                GymViewModel(app.applicationContext, app.container.gym, app.container.activities, app.container.json)
+                GymViewModel(app.applicationContext, app.container.gym, app.container.activities, app.container.profile, app.container.json)
             }
         }
     }

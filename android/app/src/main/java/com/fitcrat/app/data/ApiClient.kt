@@ -67,6 +67,12 @@ interface FitcratApi {
     @GET("nutrition/foods/popular")
     suspend fun popularFoods(@Query("limit") limit: Int = 12): retrofit2.Response<Envelope<List<FoodDto>>>
 
+    @GET("training/profile")
+    suspend fun profile(): retrofit2.Response<Envelope<ProfileDto>>
+
+    @PUT("training/profile")
+    suspend fun saveProfile(@Body body: ProfileRequest): retrofit2.Response<Envelope<ProfileDto>>
+
     @GET("exercises/muscle-groups")
     suspend fun muscleGroups(): retrofit2.Response<Envelope<List<MuscleGroupDto>>>
 

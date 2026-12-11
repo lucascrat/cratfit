@@ -33,6 +33,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.fitcrat.app.data.User
 import com.fitcrat.app.ui.gym.GymScreen
+import com.fitcrat.app.ui.home.HomeScreen
+import com.fitcrat.app.ui.profile.ProfileScreen
 import com.fitcrat.app.ui.nutrition.NutritionScreen
 import com.fitcrat.app.ui.run.RunScreen
 
@@ -72,8 +74,11 @@ fun MainShell(user: User, onLogout: () -> Unit) {
         },
     ) { padding ->
         NavHost(nav, startDestination = Tab.Home.route, modifier = Modifier.padding(padding)) {
-            Tab.entries.filter { it != Tab.Profile && it != Tab.Run && it != Tab.Nutrition && it != Tab.Gym }.forEach { tab ->
+            Tab.entries.filter { it != Tab.Home && it != Tab.Profile && it != Tab.Run && it != Tab.Nutrition && it != Tab.Gym }.forEach { tab ->
                 composable(tab.route) { ComingSoon(tab.label, tab.soon) }
+            }
+            composable(Tab.Home.route) {
+                HomeScreen(user.name, onOpenProfile = { nav.navigate(Tab.Profile.route) { launchSingleTop = true } })
             }
             composable(Tab.Run.route) { RunScreen() }
             composable(Tab.Nutrition.route) { NutritionScreen() }
@@ -95,19 +100,5 @@ private fun ComingSoon(title: String, description: String) {
         Text(description, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
         Text("Em construção", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
-    }
-}
-
-@Composable
-private fun ProfileScreen(user: User, onLogout: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(user.name ?: "Atleta", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
-        Button(onClick = onLogout) { Text("Sair") }
     }
 }
