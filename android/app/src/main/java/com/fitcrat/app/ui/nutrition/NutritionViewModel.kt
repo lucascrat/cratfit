@@ -156,18 +156,26 @@ class NutritionViewModel(
     }
 
     // ---- análise por IA (texto ou foto) ----
-    data class AiUi(val loading: Boolean = false, val result: AnalysisDto? = null, val error: String? = null)
+    data class AiUi(val loading: Boolean = false, val result: AnalysisDto? = null, val error: String? = null, val photo: Uri? = null)
 
     private val _ai = MutableStateFlow(AiUi())
     val ai: StateFlow<AiUi> = _ai.asStateFlow()
-    fun clearAi() { _ai.value = AiUi() }
+    fun clearAi() { voice.stop(); _ai.value = AiUi() }
+
+    private val voice get() = (appContext as FitCratApp).container.voice
+
+    /** O mascote conta o que encontrou, em voz alta. */
+    private fun narrate(result: AnalysisDto) {
+        if (!voice.mascotTalks.value) return
+        voice.speak(com.fitcrat.app.nutrition.MealSpeech.summary(result.items.map { it.name to it.calories }))
+    }
 
     fun analyzeText(description: String) {
         if (_ai.value.loading) return
         viewModelScope.launch {
             _ai.value = AiUi(loading = true)
             repo.analyzeText(description.trim())
-                .onSuccess { _ai.value = AiUi(result = it) }
+                .onSuccess { _ai.value = AiUi(result = it); narrate(it) }
                 .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise") }
         }
     }
@@ -175,15 +183,15 @@ class NutritionViewModel(
     fun analyzePhoto(uri: Uri) {
         if (_ai.value.loading) return
         viewModelScope.launch {
-            _ai.value = AiUi(loading = true)
+            _ai.value = AiUi(loading = true, photo = uri)
             val b64 = withContext(Dispatchers.IO) { ImageEncoder.toBase64Jpeg(appContext, uri) }
             if (b64 == null) {
                 _ai.value = AiUi(error = "Não foi possível ler a foto.")
                 return@launch
             }
             repo.analyzeImage(b64)
-                .onSuccess { _ai.value = AiUi(result = it) }
-                .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise") }
+                .onSuccess { _ai.value = AiUi(result = it, photo = uri); narrate(it) }
+                .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise", photo = uri) }
         }
     }
 

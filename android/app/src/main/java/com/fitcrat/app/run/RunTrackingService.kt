@@ -77,8 +77,7 @@ class RunTrackingService : Service() {
         }
         if (prefs.voiceCues && tts == null) {
             tts = TextToSpeech(this) { status ->
-                ttsReady = status == TextToSpeech.SUCCESS &&
-                    (tts?.setLanguage(Locale("pt", "BR")) ?: TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
+                ttsReady = status == TextToSpeech.SUCCESS && tts?.let { com.fitcrat.app.voice.VoiceService.configure(it, this) } == true
             }
         }
         scope.launch {

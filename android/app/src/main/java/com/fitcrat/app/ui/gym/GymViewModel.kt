@@ -124,7 +124,7 @@ class GymViewModel(
                 notes = GymMath.notes(d),
             )
             when (val r = activities.save(req)) {
-                SaveResult.Sent -> { update(null); _message.value = "Treino salvo!"; onSaved(); loadHistory() }
+                is SaveResult.Sent -> { update(null); _message.value = "Treino salvo!"; onSaved(); loadHistory() }
                 SaveResult.Queued -> { update(null); _message.value = "Sem internet: treino guardado e será enviado depois"; onSaved() }
                 is SaveResult.Failed -> _message.value = r.message
             }

@@ -30,7 +30,30 @@ class RunViewModel(
     private val repo: ActivityRepository,
     private val records: com.fitcrat.app.data.RecordsStore,
     private val profile: com.fitcrat.app.data.ProfileRepository,
+    private val social: com.fitcrat.app.data.SocialRepository,
 ) : ViewModel() {
+
+    // ---------------------------------------------------------------- postar no feed ao terminar
+
+    /** Atividade recém-salva que o app oferece postar no feed da comunidade. */
+    data class PostOffer(val activityId: String, val input: com.fitcrat.app.video.VideoInput, val shot: com.fitcrat.app.video.MapShot?, val posting: Boolean = false)
+
+    private val _postOffer = MutableStateFlow<PostOffer?>(null)
+    val postOffer = _postOffer.asStateFlow()
+
+    fun dismissPost() { _postOffer.value = null }
+
+    fun publish(caption: String, image: android.graphics.Bitmap?) {
+        val offer = _postOffer.value ?: return
+        if (offer.posting) return
+        _postOffer.value = offer.copy(posting = true)
+        viewModelScope.launch {
+            val jpeg = image?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.fitcrat.app.video.PostImage.jpeg(it) } }
+            social.publish(offer.activityId, caption, jpeg)
+                .onSuccess { _postOffer.value = null; _message.value = "Postado no feed da comunidade! 🎉" }
+                .onFailure { e -> _postOffer.value = offer.copy(posting = false); _message.value = "Não foi possível postar: ${e.message}" }
+        }
+    }
 
     val personalRecords = records.records
 
@@ -170,7 +193,7 @@ class RunViewModel(
         viewModelScope.launch {
             _saving.value = true
             when (val r = repo.save(req)) {
-                SaveResult.Sent -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
+                is SaveResult.Sent -> { r.id?.let { _postOffer.value = PostOffer(it, forVideo.input, shot) }; _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
                 SaveResult.Queued -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
                 is SaveResult.Failed -> _message.value = "Não foi possível salvar: ${r.message}"
             }
@@ -208,7 +231,7 @@ class RunViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                RunViewModel(app.applicationContext, app.container.runTracker, app.container.activities, app.container.records, app.container.profile)
+                RunViewModel(app.applicationContext, app.container.runTracker, app.container.activities, app.container.records, app.container.profile, app.container.social)
             }
         }
     }

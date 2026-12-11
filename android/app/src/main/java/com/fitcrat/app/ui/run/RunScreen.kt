@@ -102,6 +102,11 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.graphics.asImageBitmap
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.layout.aspectRatio
@@ -163,6 +168,7 @@ fun RunScreen(vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
     VideoDialogs(vm)
+    PostOfferSheet(vm)
 }
 
 private fun isCycling(type: String) = type == "cycling"
@@ -303,6 +309,58 @@ private fun LastVideoCard(title: String, onMake: () -> Unit) {
                 Text(title, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
             }
             Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+/** Depois de salvar: "Postar no feed da comunidade?" com a prévia do post e uma legenda. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PostOfferSheet(vm: RunViewModel) {
+    val offer by vm.postOffer.collectAsStateWithLifecycle()
+    val o = offer ?: return
+    var caption by rememberSaveable(o.activityId) { mutableStateOf("") }
+    var preview by remember(o.activityId) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(o.activityId) {
+        preview = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { com.fitcrat.app.video.PostImage.render(o.input, o.shot) }.getOrNull()
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = { if (!o.posting) vm.dismissPost() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.fitcrat.app.ui.components.AiMascot(size = 64.dp, mood = com.fitcrat.app.ui.components.MascotMood.Happy)
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text("Mandou bem! 🎉", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                    Text("Quer postar no feed da comunidade?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+                val b = preview
+                if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), "Prévia do post", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                else CircularProgressIndicator()
+            }
+            OutlinedTextField(
+                caption, { caption = it.take(500) }, Modifier.fillMaxWidth(),
+                placeholder = { Text("Escreva uma legenda… (opcional)") }, minLines = 2, shape = RoundedCornerShape(16.dp),
+            )
+            Button(
+                onClick = { vm.publish(caption, preview) }, enabled = !o.posting,
+                modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp),
+            ) {
+                if (o.posting) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
+                else Text("Postar no feed", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            }
+            TextButton(onClick = vm::dismissPost, enabled = !o.posting, modifier = Modifier.fillMaxWidth()) { Text("Agora não") }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -727,7 +785,7 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
     val saving by vm.saving.collectAsStateWithLifecycle()
     var title by rememberSaveable { mutableStateOf(vm.defaultTitle(s.type)) }
     var effort by rememberSaveable { mutableStateOf<Int?>(null) }
-    var isPublic by rememberSaveable { mutableStateOf(true) }
+
     var notes by rememberSaveable { mutableStateOf("") }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val cycling = isCycling(s.type)
@@ -842,7 +900,6 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    ToggleRow("Atividade pública", "Aparece no feed da comunidade", isPublic) { isPublic = it }
                 }
             }
 
@@ -853,7 +910,7 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
             Button(
                 onClick = {
                     // guarda a foto do mapa junto, para poder gerar o vídeo depois de salvar
-                    scope.launch { vm.save(title, effort, isPublic, notes, capture.capture()) }
+                    scope.launch { vm.save(title, effort, false, notes, capture.capture()) }
                 },
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth().height(58.dp),

@@ -1,7 +1,9 @@
-﻿package com.fitcrat.app.data
+package com.fitcrat.app.data
 
 import kotlinx.serialization.Serializable
 import java.io.IOException
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 // ---- feed de atividades públicas ----
 
@@ -11,7 +13,11 @@ data class FeedItemDto(
     val user_id: String? = null,
     val user_name: String? = null,
     val user_level: String? = null,
+    val user_avatar_url: String? = null,
     val title: String? = null,
+    val description: String? = null,
+    val map_image_url: String? = null,
+    @Serializable(with = FlexDoubleSerializer::class) val elevation_gain_m: Double? = null,
     val type: String = "running",
     @Serializable(with = FlexDoubleSerializer::class) val distance_km: Double? = null,
     val duration_seconds: Int = 0,
@@ -22,6 +28,7 @@ data class FeedItemDto(
     @Serializable(with = FlexDoubleSerializer::class) val likes_count: Double? = null,
     @Serializable(with = FlexDoubleSerializer::class) val comments_count: Double? = null,
     val liked_by_me: Boolean = false,
+    val author_followed: Boolean = false,
 ) {
     val likes: Int get() = likes_count?.toInt() ?: 0
     val comments: Int get() = comments_count?.toInt() ?: 0
@@ -31,7 +38,7 @@ data class FeedItemDto(
 data class LikeResult(val liked: Boolean)
 
 @Serializable
-data class CommentUser(val id: String? = null, val name: String? = null)
+data class CommentUser(val id: String? = null, val name: String? = null, val avatar_url: String? = null)
 
 @Serializable
 data class CommentDto(
@@ -43,6 +50,52 @@ data class CommentDto(
 
 @Serializable
 data class CommentRequest(val content: String)
+
+// ---- perfis ----
+
+@Serializable
+data class PublicUserDto(
+    val id: String,
+    val name: String? = null,
+    val avatar_url: String? = null,
+    val bio: String? = null,
+    val level: String? = null,
+    @Serializable(with = FlexDoubleSerializer::class) val followers_count: Double? = null,
+    @Serializable(with = FlexDoubleSerializer::class) val following_count: Double? = null,
+    @Serializable(with = FlexDoubleSerializer::class) val posts_count: Double? = null,
+    @Serializable(with = FlexDoubleSerializer::class) val posts_km: Double? = null,
+    val is_following: Boolean = false,
+    val is_me: Boolean = false,
+) {
+    val followers: Int get() = followers_count?.toInt() ?: 0
+    val followingN: Int get() = following_count?.toInt() ?: 0
+    val posts: Int get() = posts_count?.toInt() ?: 0
+}
+
+@Serializable
+data class PersonDto(
+    val id: String,
+    val name: String? = null,
+    val avatar_url: String? = null,
+    val level: String? = null,
+    @Serializable(with = FlexDoubleSerializer::class) val followers_count: Double? = null,
+    val is_following: Boolean = false,
+)
+
+@Serializable
+data class FollowResult(val following: Boolean, val followers_count: Int = 0)
+
+@Serializable
+data class PatchActivityRequest(val is_public: Boolean? = null, val description: String? = null, val map_image_url: String? = null)
+
+@Serializable
+data class ProfileEditRequest(val name: String? = null, val bio: String? = null, val avatar_url: String? = null)
+
+/** /upload/avatar devolve { data: url }; /upload/activity-image devolve { publicUrl }. */
+@Serializable
+data class UploadResponse(val data: String? = null, val publicUrl: String? = null) {
+    val url: String? get() = (data ?: publicUrl)?.takeIf { it.startsWith("http") }
+}
 
 // ---- comunidades ----
 
@@ -87,7 +140,46 @@ class SocialRepository(private val client: ApiClient) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
 
-    suspend fun feed(): Result<List<FeedItemDto>> = api { client.api.feed() }.map { it.data.orEmpty() }
+    /** Página do feed. following = só de quem eu sigo; before = created_at do último item (rolagem infinita). */
+    suspend fun feed(following: Boolean = false, before: String? = null, limit: Int = 15): Result<List<FeedItemDto>> =
+        api { client.api.feed(limit, if (following) "following" else null, before) }.map { it.data.orEmpty() }
+
+    suspend fun user(id: String): Result<PublicUserDto> =
+        api { client.api.publicUser(id) }.mapCatching { it.data ?: error("Perfil não encontrado") }
+    suspend fun userPosts(id: String, before: String? = null): Result<List<FeedItemDto>> =
+        api { client.api.userPosts(id, 30, before) }.map { it.data.orEmpty() }
+    suspend fun toggleFollow(id: String): Result<FollowResult> =
+        api { client.api.follow(id) }.mapCatching { it.data ?: error("Resposta vazia") }
+    suspend fun followers(id: String): Result<List<PersonDto>> = api { client.api.followers(id) }.map { it.data.orEmpty() }
+    suspend fun following(id: String): Result<List<PersonDto>> = api { client.api.following(id) }.map { it.data.orEmpty() }
+    suspend fun search(q: String): Result<List<PersonDto>> = api { client.api.searchUsers(q) }.map { it.data.orEmpty() }
+
+    /** Publica no feed uma atividade já salva, com legenda e imagem (opcional). */
+    suspend fun publish(activityId: String, caption: String, imageJpeg: ByteArray?): Result<Unit> {
+        val url = imageJpeg?.let { bytes ->
+            api { client.api.uploadActivityImage(part(bytes, "atividade.jpg")) }.getOrNull()?.url
+        }
+        return api { client.api.patchActivity(activityId, PatchActivityRequest(is_public = true, description = caption.trim(), map_image_url = url)) }.map { }
+    }
+
+    suspend fun unpublish(activityId: String): Result<Unit> =
+        api { client.api.patchActivity(activityId, PatchActivityRequest(is_public = false)) }.map { }
+
+    suspend fun deleteActivity(activityId: String): Result<Unit> = api { client.api.deleteActivity(activityId) }.map { }
+
+    /** Envia a foto de perfil e grava no usuário. Devolve o usuário atualizado. */
+    suspend fun setAvatar(jpeg: ByteArray): Result<User> {
+        val url = api { client.api.uploadAvatar(part(jpeg, "avatar.jpg")) }.getOrElse { return Result.failure(it) }.url
+            ?: return Result.failure(Exception("O servidor não guardou a foto. Tente de novo."))
+        return api { client.api.editMe(ProfileEditRequest(avatar_url = url)) }.mapCatching { it.data ?: error("Resposta vazia") }
+    }
+
+    suspend fun setBio(bio: String): Result<User> =
+        api { client.api.editMe(ProfileEditRequest(bio = bio.trim().take(160))) }.mapCatching { it.data ?: error("Resposta vazia") }
+
+    private fun part(bytes: ByteArray, name: String) = okhttp3.MultipartBody.Part.createFormData(
+        "file", name, bytes.toRequestBody("image/jpeg".toMediaType()),
+    )
     suspend fun toggleLike(id: String): Result<Boolean> =
         api { client.api.like(id) }.mapCatching { it.data?.liked ?: error("Resposta vazia") }
     suspend fun comments(id: String): Result<List<CommentDto>> = api { client.api.comments(id) }.map { it.data.orEmpty() }

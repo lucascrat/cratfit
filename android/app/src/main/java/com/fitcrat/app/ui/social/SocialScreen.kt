@@ -53,34 +53,68 @@ import com.fitcrat.app.data.EventDto
 import com.fitcrat.app.data.FeedItemDto
 import com.fitcrat.app.nutrition.SocialMath
 import java.util.Locale
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.PersonSearch
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Surface
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.fitcrat.app.data.PersonDto
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SocialScreen(onBack: () -> Unit, vm: SocialViewModel = viewModel(factory = SocialViewModel.Factory)) {
+fun SocialScreen(
+    onBack: () -> Unit,
+    onOpenUser: (String) -> Unit = {},
+    vm: SocialViewModel = viewModel(factory = SocialViewModel.Factory),
+) {
     var tab by rememberSaveable { mutableStateOf(0) }
+    var searching by rememberSaveable { mutableStateOf(false) }
     val message by vm.message.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val me by (context.applicationContext as com.fitcrat.app.FitCratApp).container.auth.user.collectAsStateWithLifecycle()
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.messageShown() } }
+    LaunchedEffect(tab) { if (tab == 1 && vm.following.value.items.isEmpty()) vm.refresh(true) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Color.White)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
-                Text("Comunidade", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Comunidade", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                IconButton(onClick = { searching = true; vm.searchPeople("") }) { Icon(Icons.Filled.PersonSearch, "Buscar pessoas") }
+                me?.let { u -> Avatar(u.avatar_url, u.name, 34.dp, Modifier.clickable { onOpenUser(u.id) }) }
             }
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                listOf("Feed", "Comunidades", "Eventos").forEachIndexed { i, l -> Tab(tab == i, { tab = i }, text = { Text(l) }) }
+            TabRow(selectedTabIndex = tab, containerColor = Color.White) {
+                listOf("Para você", "Seguindo", "Grupos", "Eventos").forEachIndexed { i, l ->
+                    Tab(tab == i, { tab = i }, text = { Text(l, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal, maxLines = 1) })
+                }
             }
             when (tab) {
-                0 -> FeedTab(vm)
-                1 -> CommunitiesTab(vm)
+                0 -> FeedList(vm, following = false, onOpenUser = onOpenUser)
+                1 -> FeedList(vm, following = true, onOpenUser = onOpenUser)
+                2 -> CommunitiesTab(vm)
                 else -> EventsTab(vm)
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
     }
 
-    comments?.let { CommentsDialog(vm, it) }
+    if (searching) SearchPeople(vm, onClose = { searching = false }, onOpenUser = { searching = false; onOpenUser(it) })
+    comments?.let { CommentsSheet(it, vm::sendComment, vm::closeComments, onOpenUser = { id -> vm.closeComments(); onOpenUser(id) }) }
 }
 
 @Composable
@@ -98,79 +132,108 @@ private fun <T> Loading(section: Section<T>, retry: () -> Unit, empty: String, c
 
 // ---------------------------------------------------------------- feed
 
-@Composable
-private fun FeedTab(vm: SocialViewModel) {
-    val feed by vm.feed.collectAsStateWithLifecycle()
-    Loading(feed, vm::loadFeed, "Ainda não há atividades públicas. Registre uma corrida pública para aparecer aqui!") {
-        LazyColumn(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(feed.items, key = { it.id }) { item -> FeedCard(item, onLike = { vm.toggleLike(item) }, onComments = { vm.openComments(item) }) }
-        }
-    }
+/** Compartilhar um post fora do app (texto + link da imagem). */
+fun sharePost(context: android.content.Context, a: FeedItemDto) {
+    val what = listOfNotNull(distanceText(a), durationText(a.duration_seconds)).joinToString(" em ")
+    val text = "${a.user_name ?: "Atleta"} fez ${SocialMath.typeLabel(a.type).lowercase()} de $what no FitCrat 💪" +
+        (a.map_image_url?.let { "\n$it" } ?: "")
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
+    context.startActivity(android.content.Intent.createChooser(send, "Compartilhar"))
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FeedCard(a: FeedItemDto, onLike: () -> Unit, onComments: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(a.user_name ?: "Atleta", fontWeight = FontWeight.Bold)
-            Text(
-                "${SocialMath.typeLabel(a.type)} • ${SocialMath.ago(a.created_at)}",
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(a.title ?: SocialMath.typeLabel(a.type), style = MaterialTheme.typography.titleMedium)
-            val dist = a.distance_km?.takeIf { it > 0 }?.let { "%.2f km • ".format(Locale.US, it) }.orEmpty()
-            Text("$dist${a.duration_seconds / 60} min • ${a.calories} kcal", color = MaterialTheme.colorScheme.primary)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onLike) {
-                    Icon(
-                        if (a.liked_by_me) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        if (a.liked_by_me) "Descurtir" else "Curtir",
-                        tint = if (a.liked_by_me) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+private fun FeedList(vm: SocialViewModel, following: Boolean, onOpenUser: (String) -> Unit) {
+    val s by (if (following) vm.following else vm.forYou).collectAsStateWithLifecycle()
+    val suggested by vm.suggested.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val list = rememberLazyListState()
+
+    // rolagem infinita: carrega mais quando faltam 3 posts
+    val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= list.layoutInfo.totalItemsCount - 4 } ?: false } }
+    LaunchedEffect(nearEnd, s.items.size) { if (nearEnd) vm.loadMore(following) }
+
+    PullToRefreshBox(isRefreshing = s.refreshing, onRefresh = { vm.refresh(following, pull = true) }, modifier = Modifier.fillMaxSize()) {
+        when {
+            s.loading && s.items.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            s.error != null && s.items.isEmpty() -> Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(s.error ?: "", color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { vm.refresh(following) }) { Text("Tentar de novo") }
+            }
+            else -> LazyColumn(state = list, modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!following && suggested.isNotEmpty()) item("sug") { Suggestions(suggested, vm.myId, onOpenUser, vm::toggleFollow) }
+                if (s.items.isEmpty()) item("vazio") {
+                    Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Filled.Groups, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            if (following) "Siga amigos para ver as atividades deles aqui." else "Ainda não há posts. Termine uma atividade e poste no feed!",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+                items(s.items, key = { it.id }) { item ->
+                    PostCard(
+                        item, isMine = item.user_id == vm.myId,
+                        onLike = { vm.toggleLike(item) },
+                        onComments = { vm.openComments(item) },
+                        onOpenUser = onOpenUser,
+                        onFollow = item.user_id?.let { id -> { vm.toggleFollow(id) } },
+                        onShare = { sharePost(context, item) },
+                        onDelete = { vm.unpublish(item) },
                     )
                 }
-                Text("${a.likes}")
-                Box(Modifier.size(12.dp))
-                IconButton(onClick = onComments) { Icon(Icons.Filled.ChatBubbleOutline, "Comentários") }
-                Text("${a.comments}")
+                if (s.loadingMore) item("mais") { Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }
+                if (s.end && s.items.isNotEmpty()) item("fim") {
+                    Text("Você viu tudo por aqui ✅", Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CommentsDialog(vm: SocialViewModel, c: CommentsUi) {
-    var text by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = vm::closeComments,
-        title = { Text("Comentários") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.heightIn(max = 260.dp)) {
-                    when {
-                        c.loading -> CircularProgressIndicator(Modifier.size(24.dp))
-                        c.items.isEmpty() -> Text("Seja o primeiro a comentar.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(c.items, key = { it.id }) { m ->
-                                Column {
-                                    Text("${m.users?.name ?: "Atleta"} • ${SocialMath.ago(m.created_at)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(m.content)
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(text, { text = it.take(500) }, Modifier.weight(1f), placeholder = { Text("Escreva um comentário") }, maxLines = 3)
-                    IconButton(onClick = { vm.sendComment(text); text = "" }, enabled = text.isNotBlank() && !c.sending) {
-                        Icon(Icons.AutoMirrored.Filled.Send, "Enviar", tint = MaterialTheme.colorScheme.primary)
+private fun Suggestions(people: List<PersonDto>, myId: String?, onOpenUser: (String) -> Unit, onFollow: (String) -> Unit) {
+    Column(Modifier.padding(vertical = 10.dp)) {
+        Text("Sugestões para seguir", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(people, key = { it.id }) { p ->
+                Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFFF2F8F4), modifier = Modifier.width(140.dp).clickable { onOpenUser(p.id) }) {
+                    Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Avatar(p.avatar_url, p.name, 64.dp, ring = true)
+                        Text(p.name ?: "Atleta", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (p.id != myId) FollowButton(p.is_following, { onFollow(p.id) }, small = true)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = vm::closeComments) { Text("Fechar") } },
-    )
+        }
+    }
 }
 
+@Composable
+private fun SearchPeople(vm: SocialViewModel, onClose: () -> Unit, onOpenUser: (String) -> Unit) {
+    val s by vm.search.collectAsStateWithLifecycle()
+    var q by rememberSaveable { mutableStateOf("") }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = Color.White) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
+                    OutlinedTextField(
+                        q, { q = it; vm.searchPeople(it) }, Modifier.weight(1f),
+                        placeholder = { Text("Buscar pessoas pelo nome") }, singleLine = true, shape = RoundedCornerShape(24.dp),
+                    )
+                }
+                when {
+                    s.loading && s.items.isEmpty() -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
+                    s.items.isEmpty() -> Text(s.error ?: "Ninguém encontrado.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    else -> LazyColumn {
+                        items(s.items, key = { it.id }) { p -> PersonRow(p, p.id == vm.myId, onOpen = { onOpenUser(p.id) }, onFollow = { vm.toggleFollow(p.id) }) }
+                    }
+                }
+            }
+        }
+    }
+}
 // ---------------------------------------------------------------- comunidades
 
 @Composable

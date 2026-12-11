@@ -3,6 +3,7 @@ const { query } = require('../config/database');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 
 const router = Router();
+const { FEED_COLS } = require('./users');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -45,21 +46,59 @@ router.get('/mine', requireAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
-// GET /activities/feed
+// GET /activities/feed?limit=&before=&scope=all|following
+// Rolagem infinita: "before" é o created_at do último item recebido.
 router.get('/feed', optionalAuth, async (req, res, next) => {
     try {
-        const limit = parseInt(req.query.limit) || 20;
-        // liked_by_me: o app precisa saber se o usuário logado já curtiu cada atividade.
+        const limit = Math.min(parseInt(req.query.limit) || 20, 100);
+        const before = req.query.before && !isNaN(Date.parse(req.query.before)) ? req.query.before : null;
+        const me = req.user?.id || null;
+        const following = req.query.scope === 'following' && me;
+        // liked_by_me / author_followed: o app precisa saber se o usuário logado já curtiu e já segue o autor.
         const result = await query(
-            `SELECT f.*,
-                    EXISTS (SELECT 1 FROM activity_likes al WHERE al.activity_id = f.id AND al.user_id = $2::uuid) AS liked_by_me
-             FROM feed_activities f ORDER BY f.created_at DESC LIMIT $1`,
-            [Math.min(limit, 100), req.user?.id || null]
+            `SELECT ${FEED_COLS},
+                    EXISTS (SELECT 1 FROM activity_likes al WHERE al.activity_id = f.id AND al.user_id = $2::uuid) AS liked_by_me,
+                    EXISTS (SELECT 1 FROM user_follows uf WHERE uf.follower_id = $2::uuid AND uf.following_id = f.user_id) AS author_followed
+             FROM feed_activities f
+             WHERE ($3::timestamptz IS NULL OR f.created_at < $3::timestamptz)
+               ${following ? 'AND (f.user_id = $2::uuid OR f.user_id IN (SELECT following_id FROM user_follows WHERE follower_id = $2::uuid))' : ''}
+             ORDER BY f.created_at DESC LIMIT $1`,
+            [limit, me, before]
         );
         res.json({ data: result.rows, error: null });
     } catch (err) { next(err); }
 });
 
+// PATCH /activities/:id — o dono publica no feed (ou tira), com legenda e imagem do mapa
+router.patch('/:id', requireAuth, async (req, res, next) => {
+    try {
+        if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
+        const updates = {};
+        if (typeof req.body.is_public === 'boolean') updates.is_public = req.body.is_public;
+        if (typeof req.body.description === 'string') updates.description = req.body.description.trim().slice(0, 1000);
+        if (typeof req.body.title === 'string' && req.body.title.trim()) updates.title = req.body.title.trim().slice(0, 255);
+        if (typeof req.body.map_image_url === 'string' && /^https:\/\//.test(req.body.map_image_url)) updates.map_image_url = req.body.map_image_url;
+        if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nada para atualizar' });
+
+        const sets = Object.keys(updates).map((k, i) => `${k} = $${i + 3}`);
+        const result = await query(
+            `UPDATE activities SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2 RETURNING id, is_public, description, title, map_image_url`,
+            [req.params.id, req.user.id, ...Object.values(updates)]
+        );
+        if (!result.rows[0]) return res.status(404).json({ error: 'Activity not found' });
+        res.json({ data: result.rows[0], error: null });
+    } catch (err) { next(err); }
+});
+
+// DELETE /activities/:id — o dono apaga a atividade
+router.delete('/:id', requireAuth, async (req, res, next) => {
+    try {
+        if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
+        const r = await query('DELETE FROM activities WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+        if (r.rowCount === 0) return res.status(404).json({ error: 'Activity not found' });
+        res.json({ data: { deleted: true }, error: null });
+    } catch (err) { next(err); }
+});
 // GET /activities/range
 router.get('/range', requireAuth, async (req, res, next) => {
     try {

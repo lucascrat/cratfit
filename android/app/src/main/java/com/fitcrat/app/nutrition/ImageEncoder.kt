@@ -15,7 +15,11 @@ object ImageEncoder {
     private const val MAX_SIDE = 1280
 
     /** Retorna o JPEG em Base64 (sem prefixo data:), ou null se não conseguir ler a imagem. Chamar fora da main thread. */
-    fun toBase64Jpeg(context: Context, uri: Uri): String? = runCatching {
+    fun toBase64Jpeg(context: Context, uri: Uri): String? =
+        toJpegBytes(context, uri, MAX_SIDE)?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+
+    /** JPEG reduzido (lado maior = maxSide), com a rotação corrigida. square = recorta o centro (foto de perfil). */
+    fun toJpegBytes(context: Context, uri: Uri, maxSide: Int, square: Boolean = false, quality: Int = 80): ByteArray? = runCatching {
         val resolver = context.contentResolver
 
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -23,7 +27,7 @@ object ImageEncoder {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         var sample = 1
-        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         var bmp = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
 
@@ -37,7 +41,11 @@ object ImageEncoder {
             }
         } ?: 0f
 
-        val scale = MAX_SIDE.toFloat() / max(bmp.width, bmp.height)
+        if (square && bmp.width != bmp.height) {
+            val side = minOf(bmp.width, bmp.height)
+            bmp = Bitmap.createBitmap(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side)
+        }
+        val scale = maxSide.toFloat() / max(bmp.width, bmp.height)
         val matrix = Matrix().apply {
             if (scale < 1f) postScale(scale, scale)
             if (degrees != 0f) postRotate(degrees)
@@ -45,7 +53,7 @@ object ImageEncoder {
         if (!matrix.isIdentity) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true)
 
         val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.JPEG, 80, out)
-        Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+        bmp.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        out.toByteArray()
     }.getOrNull()
 }

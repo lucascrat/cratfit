@@ -36,8 +36,8 @@ class PendingActivityStore(context: Context, private val json: Json) {
 }
 
 sealed interface SaveResult {
-    /** Enviada ao servidor. */
-    data object Sent : SaveResult
+    /** Enviada ao servidor (id da atividade criada, para postar no feed). */
+    data class Sent(val id: String? = null) : SaveResult
     /** Sem conexão: guardada no aparelho e enviada depois. */
     data object Queued : SaveResult
     data class Failed(val message: String) : SaveResult
@@ -47,7 +47,7 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
 
     suspend fun save(req: CreateActivityRequest): SaveResult = try {
         val resp = client.api.createActivity(req)
-        if (resp.isSuccessful) SaveResult.Sent else SaveResult.Failed(client.errorMessage(resp))
+        if (resp.isSuccessful) SaveResult.Sent(resp.body()?.data?.id) else SaveResult.Failed(client.errorMessage(resp))
     } catch (_: IOException) {
         pending.add(req)
         SaveResult.Queued

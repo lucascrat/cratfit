@@ -21,7 +21,10 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Multipart
+import retrofit2.http.PATCH
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
@@ -68,7 +71,50 @@ interface FitcratApi {
     suspend fun popularFoods(@Query("limit") limit: Int = 12): retrofit2.Response<Envelope<List<FoodDto>>>
 
     @GET("activities/feed")
-    suspend fun feed(@Query("limit") limit: Int = 30): retrofit2.Response<Envelope<List<FeedItemDto>>>
+    suspend fun feed(
+        @Query("limit") limit: Int = 15,
+        @Query("scope") scope: String? = null,
+        @Query("before") before: String? = null,
+    ): retrofit2.Response<Envelope<List<FeedItemDto>>>
+
+    @PATCH("activities/{id}")
+    suspend fun patchActivity(@Path("id") id: String, @Body body: PatchActivityRequest): retrofit2.Response<Envelope<JsonElement>>
+
+    @DELETE("activities/{id}")
+    suspend fun deleteActivity(@Path("id") id: String): retrofit2.Response<Envelope<JsonElement>>
+
+    // ---- perfis e seguidores ----
+    @GET("users/me")
+    suspend fun me(): retrofit2.Response<Envelope<User>>
+
+    @PUT("users/me")
+    suspend fun editMe(@Body body: ProfileEditRequest): retrofit2.Response<Envelope<User>>
+
+    @GET("users/search")
+    suspend fun searchUsers(@Query("q") q: String): retrofit2.Response<Envelope<List<PersonDto>>>
+
+    @GET("users/{id}")
+    suspend fun publicUser(@Path("id") id: String): retrofit2.Response<Envelope<PublicUserDto>>
+
+    @GET("users/{id}/activities")
+    suspend fun userPosts(@Path("id") id: String, @Query("limit") limit: Int = 30, @Query("before") before: String? = null): retrofit2.Response<Envelope<List<FeedItemDto>>>
+
+    @POST("users/{id}/follow")
+    suspend fun follow(@Path("id") id: String): retrofit2.Response<Envelope<FollowResult>>
+
+    @GET("users/{id}/followers")
+    suspend fun followers(@Path("id") id: String): retrofit2.Response<Envelope<List<PersonDto>>>
+
+    @GET("users/{id}/following")
+    suspend fun following(@Path("id") id: String): retrofit2.Response<Envelope<List<PersonDto>>>
+
+    @Multipart
+    @POST("upload/avatar")
+    suspend fun uploadAvatar(@Part file: okhttp3.MultipartBody.Part): retrofit2.Response<UploadResponse>
+
+    @Multipart
+    @POST("upload/activity-image")
+    suspend fun uploadActivityImage(@Part file: okhttp3.MultipartBody.Part): retrofit2.Response<UploadResponse>
 
     @POST("activities/{id}/like")
     suspend fun like(@Path("id") id: String): retrofit2.Response<Envelope<LikeResult>>

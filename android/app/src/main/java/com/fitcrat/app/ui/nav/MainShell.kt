@@ -109,15 +109,23 @@ fun MainShell(user: User, onLogout: () -> Unit) {
                     onOpenPersonal = { nav.navigate("personal") { launchSingleTop = true } },
                     onOpenFasting = { nav.navigate("fasting") { launchSingleTop = true } },
                     onOpenSocial = { nav.navigate("social") { launchSingleTop = true } },
+                    onSnapMeal = {
+                        app.container.openSnap.value = true
+                        nav.navigate(Tab.Nutrition.route) { popUpTo(Tab.Home.route) { saveState = true }; launchSingleTop = true; restoreState = true }
+                    },
                 )
             }
-            composable("social") { SocialScreen(onBack = { nav.popBackStack() }) }
+            composable("social") { SocialScreen(onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") }) }
+            composable("user/{id}") { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                com.fitcrat.app.ui.social.UserProfileScreen(id, onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") })
+            }
             composable("fasting") { FastingScreen(onBack = { nav.popBackStack() }) }
             composable("personal") { PersonalScreen(onBack = { nav.popBackStack() }) }
             composable(Tab.Run.route) { RunScreen() }
             composable(Tab.Nutrition.route) { NutritionScreen() }
             composable(Tab.Gym.route) { GymScreen() }
-            composable(Tab.Profile.route) { ProfileScreen(user, onLogout) }
+            composable(Tab.Profile.route) { ProfileScreen(user, onLogout, onOpenPublic = { nav.navigate("user/${user.id}") }) }
         }
     }
 }

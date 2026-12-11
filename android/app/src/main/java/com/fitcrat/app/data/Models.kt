@@ -13,6 +13,7 @@ data class User(
     val email: String,
     val name: String? = null,
     val avatar_url: String? = null,
+    val bio: String? = null,
     val onboarding_completed: Boolean? = null,
 )
 

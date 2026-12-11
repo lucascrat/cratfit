@@ -18,10 +18,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -57,10 +60,10 @@ private val CATEGORY_LABELS = mapOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> Unit) {
+fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> Unit, initialMode: String = "ai", autoCamera: Boolean = false) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var meal by rememberSaveable { mutableStateOf(initialMeal) }
-    var mode by rememberSaveable { mutableStateOf("search") } // search | manual | ai
+    var mode by rememberSaveable { mutableStateOf(initialMode) } // ai (padrão: foto do prato) | search | manual
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf<FoodDto?>(null) }
     var portions by remember { mutableStateOf(1.0) }
@@ -96,12 +99,16 @@ fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> U
                 )
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = mode == "ai", onClick = { mode = "ai" },
+                        label = { Text("Foto com IA", fontWeight = FontWeight.Bold) },
+                        leadingIcon = { Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp)) },
+                    )
                     FilterChip(selected = mode == "search", onClick = { mode = "search" }, label = { Text("Buscar") })
-                    FilterChip(selected = mode == "ai", onClick = { mode = "ai" }, label = { Text("IA") })
                     FilterChip(selected = mode == "manual", onClick = { mode = "manual" }, label = { Text("Manual") })
                 }
                 if (mode == "ai") {
-                    AiPane(vm, meal, saving, ::close)
+                    AiPane(vm, meal, saving, ::close, autoCamera = autoCamera)
                 } else if (mode == "manual") {
                     ManualForm(meal, saving, vm, ::close)
                 } else {

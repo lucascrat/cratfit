@@ -57,6 +57,7 @@ fun HomeScreen(
     onOpenPersonal: () -> Unit,
     onOpenFasting: () -> Unit,
     onOpenSocial: () -> Unit,
+    onSnapMeal: () -> Unit = {},
     vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -100,6 +101,8 @@ fun HomeScreen(
                 }
             }
         }
+
+        com.fitcrat.app.ui.components.SnapMealCard(onSnapMeal)
 
         CaloriesCard(ui)
 

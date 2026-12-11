@@ -36,6 +36,9 @@ class AppContainer(context: Context) {
     val fasting = FastingStore(context, json)
     val social = SocialRepository(apiClient)
     val records = com.fitcrat.app.data.RecordsStore(context, json)
+    val voice = com.fitcrat.app.voice.VoiceService(context)
+    /** Pedido da Home para abrir a câmera do prato na Nutrição. */
+    val openSnap = kotlinx.coroutines.flow.MutableStateFlow(false)
 }
 
 class FitCratApp : Application() {

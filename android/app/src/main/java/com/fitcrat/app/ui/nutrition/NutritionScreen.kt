@@ -54,6 +54,7 @@ import com.fitcrat.app.data.MealDto
 import com.fitcrat.app.data.MealItemDto
 import com.fitcrat.app.nutrition.NutritionMath
 import java.time.LocalDate
+import androidx.compose.foundation.clickable
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -70,6 +71,21 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
     var addMeal by rememberSaveable { mutableStateOf(NutritionMath.mealForHour(java.time.LocalTime.now().hour)) }
     var goalsOpen by rememberSaveable { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<MealItemDto?>(null) }
+    var addMode by rememberSaveable { mutableStateOf("ai") }
+    var autoCamera by rememberSaveable { mutableStateOf(false) }
+
+    // a Home pediu para abrir a câmera do prato
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.fitcrat.app.FitCratApp
+    val snap by app.container.openSnap.collectAsStateWithLifecycle()
+    LaunchedEffect(snap) {
+        if (snap) {
+            app.container.openSnap.value = false
+            vm.clearAi()
+            addMeal = NutritionMath.mealForHour(java.time.LocalTime.now().hour)
+            addMode = "ai"; autoCamera = true; addOpen = true
+        }
+    }
+    fun openSnap() { vm.clearAi(); addMeal = NutritionMath.mealForHour(java.time.LocalTime.now().hour); addMode = "ai"; autoCamera = true; addOpen = true }
 
     LaunchedEffect(Unit) { vm.load() }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
@@ -90,6 +106,7 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
                 }
             }
             item { DayHeader(ui.date, ui.loading, vm::changeDay, vm::goToday, onGoals = { goalsOpen = true }) }
+            item { com.fitcrat.app.ui.components.SnapMealBanner(onClick = ::openSnap) }
             item { SummaryCard(ui.totals.calories, ui.goals.calories, ui.totals.protein, ui.goals.protein, ui.totals.carbs, ui.goals.carbs, ui.totals.fats, ui.goals.fats, ui.goalsSaved) { goalsOpen = true } }
             item { WaterCard(ui.waterMl, ui.goals.waterMl, vm::addWater) }
 
@@ -99,24 +116,24 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
                 MealSection(
                     name = name,
                     meals = byName[name].orEmpty(),
-                    onAdd = { addMeal = name; addOpen = true },
+                    onAdd = { addMeal = name; addMode = "ai"; autoCamera = false; addOpen = true },
                     onDelete = { toDelete = it },
                 )
             }
         }
 
-        ExtendedFloatingActionButton(
-            onClick = { addMeal = NutritionMath.mealForHour(java.time.LocalTime.now().hour); addOpen = true },
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Adicionar") },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        // câmera flutuante: o atalho principal da tela
+        Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.SmallFloatingActionButton(
+                onClick = { addMeal = NutritionMath.mealForHour(java.time.LocalTime.now().hour); addMode = "search"; autoCamera = false; addOpen = true },
+                containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary,
+            ) { Icon(Icons.Filled.Add, contentDescription = "Buscar alimento") }
+            Box(Modifier.clickable(onClick = ::openSnap)) { com.fitcrat.app.ui.components.SnapCameraButton() }
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp, start = 16.dp, end = 16.dp))
     }
 
-    if (addOpen) AddFoodSheet(vm, initialMeal = addMeal, onDismiss = { addOpen = false })
+    if (addOpen) AddFoodSheet(vm, initialMeal = addMeal, onDismiss = { addOpen = false; autoCamera = false }, initialMode = addMode, autoCamera = autoCamera)
     if (goalsOpen) GoalsDialog(vm, ui.goals, onDismiss = { goalsOpen = false })
 
     toDelete?.let { item ->

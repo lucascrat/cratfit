@@ -37,14 +37,49 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.fitcrat.app.ui.components.AiMascot
+import com.fitcrat.app.ui.components.MascotMood
+import com.fitcrat.app.ui.components.SnapCameraButton
+import kotlinx.coroutines.delay
 
-/** Aba "IA" do diário: descreve a refeição em texto ou foto e a IA estima calorias e macros. */
+/** Aba "IA" do diário: a câmera em destaque; a IA reconhece o prato e estima calorias e macros. */
 @Composable
-fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> Unit) {
+fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> Unit, autoCamera: Boolean = false) {
     val ai by vm.ai.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var description by rememberSaveable { mutableStateOf("") }
     var photoUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var autoDone by rememberSaveable { mutableStateOf(false) }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val uri = photoUri
@@ -62,45 +97,75 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
         camera.launch(uri)
     }
 
+    // vindo do botão "Fotografar prato" da Home: abre a câmera direto
+    LaunchedEffect(autoCamera) {
+        if (autoCamera && !autoDone && !ai.loading && ai.result == null) { autoDone = true; takePhoto() }
+    }
+
     val result = ai.result
     if (result != null && result.items.isNotEmpty()) {
-        AnalysisResult(vm, result.items, result.analysis_comment, meal, saving, onDone)
+        AnalysisResult(vm, result.items, result.analysis_comment, meal, saving, onDone, ai.photo)
         return
     }
 
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (ai.loading) {
+            Scanning(ai.photo)
+            return@Column
+        }
+
+        // mascote com balão de fala
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AiMascot(size = 92.dp, mood = MascotMood.Waving)
+            Spacer(Modifier.width(8.dp))
+            SpeechBubble(
+                when {
+                    ai.error != null -> "Ops! ${ai.error}"
+                    result != null -> "Não achei alimentos nessa foto. Tenta mais de perto e com boa luz?"
+                    else -> "Tira uma foto do seu prato que eu reconheço os alimentos e calculo tudo pra você!"
+                },
+                Modifier.weight(1f),
+            )
+        }
+
+        // botão principal: câmera
+        Surface(
+            onClick = ::takePhoto,
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.primary, contentColor = Color.White,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SnapCameraButton(size = 56.dp)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Fotografar prato", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text("Calorias e macros em segundos", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+        ) {
+            Icon(Icons.Filled.PhotoLibrary, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Escolher foto da galeria")
+        }
+
+        Text("ou descreva o que comeu", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
         OutlinedTextField(
             value = description,
             onValueChange = { description = it.take(500) },
-            label = { Text("O que você comeu? Ex.: 2 ovos mexidos e pão com manteiga") },
+            label = { Text("Ex.: 2 ovos mexidos e pão com manteiga") },
             minLines = 2,
             modifier = Modifier.fillMaxWidth(),
-            enabled = !ai.loading,
         )
-        Button(
+        TextButton(
             onClick = { vm.analyzeText(description) },
-            enabled = description.isNotBlank() && !ai.loading,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-        ) { Text("Analisar texto", fontWeight = FontWeight.Bold) }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = ::takePhoto, enabled = !ai.loading, modifier = Modifier.weight(1f)) { Text("Tirar foto") }
-            OutlinedButton(
-                onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                enabled = !ai.loading, modifier = Modifier.weight(1f),
-            ) { Text("Galeria") }
-        }
-
-        if (ai.loading) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                Text("  Analisando… pode levar alguns segundos", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        ai.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (result != null && result.items.isEmpty()) {
-            Text("Não encontrei alimentos. Tente descrever melhor ou use outra foto.", color = MaterialTheme.colorScheme.tertiary)
-        }
+            enabled = description.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Analisar descrição", fontWeight = FontWeight.Bold) }
         Text(
             "A IA faz uma estimativa. Confira as porções antes de adicionar.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -109,6 +174,50 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
 }
 
 @Composable
+private fun SpeechBubble(text: String, modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(topStart = 4.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier,
+    ) {
+        Text(text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Foto do prato com uma linha de escaneamento passando e o mascote pensando. */
+@Composable
+private fun Scanning(photo: Uri?) {
+    val t = rememberInfiniteTransition(label = "scan")
+    val y by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse), label = "y")
+    val steps = listOf("Identificando os alimentos…", "Estimando as porções…", "Calculando calorias e macros…")
+    var step by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(1800); step = (step + 1) % steps.size } }
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF0F2A1C))) {
+            if (photo != null) AsyncImage(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(Color(0x3316A34A))
+                val ly = size.height * y
+                drawRect(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0x8822C55E)), startY = ly - 70f, endY = ly),
+                    topLeft = Offset(0f, ly - 70f), size = Size(size.width, 70f),
+                )
+                drawLine(Color(0xFF4ADE80), Offset(0f, ly), Offset(size.width, ly), 5f)
+                // cantos de mira
+                val c = 46f; val w = 6f; val m = 24f
+                val green = Color.White
+                listOf(Offset(m, m) to Offset(1f, 1f), Offset(size.width - m, m) to Offset(-1f, 1f), Offset(m, size.height - m) to Offset(1f, -1f), Offset(size.width - m, size.height - m) to Offset(-1f, -1f)).forEach { (p, d) ->
+                    drawLine(green, p, p + Offset(c * d.x, 0f), w, StrokeCap.Round)
+                    drawLine(green, p, p + Offset(0f, c * d.y), w, StrokeCap.Round)
+                }
+            }
+            AiMascot(Modifier.align(Alignment.BottomEnd).padding(8.dp), size = 84.dp, mood = MascotMood.Thinking)
+        }
+        AnimatedContent(steps[step], label = "step") { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+        LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
+    }
+}
+@Composable
 private fun AnalysisResult(
     vm: NutritionViewModel,
     items: List<com.fitcrat.app.data.AnalysisItem>,
@@ -116,13 +225,26 @@ private fun AnalysisResult(
     meal: String,
     saving: Boolean,
     onDone: () -> Unit,
+    photo: Uri? = null,
 ) {
     val selected = remember(items) { items.map { true }.toMutableStateList() }
     val chosen = items.filterIndexed { i, _ -> selected[i] }
     val kcal = chosen.sumOf { it.calories }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Resultado da IA (estimativa)", fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth()) {
+            if (photo != null) {
+                AsyncImage(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(20.dp)))
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = if (photo != null) 110.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AiMascot(size = 76.dp, mood = MascotMood.Happy)
+                Spacer(Modifier.width(6.dp))
+                SpeechBubble("Encontrei ${items.size} ${if (items.size == 1) "alimento" else "alimentos"}: $kcal kcal no total. Desmarque o que não comeu.", Modifier.weight(1f))
+            }
+        }
         LazyColumn(Modifier.weight(1f, fill = false)) {
             itemsIndexed(items) { i, it ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

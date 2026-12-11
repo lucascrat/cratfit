@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.profile
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,7 @@ import com.fitcrat.app.data.User
 import com.fitcrat.app.nutrition.FitnessGoal
 
 @Composable
-fun ProfileScreen(user: User, onLogout: () -> Unit, vm: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory)) {
+fun ProfileScreen(user: User, onLogout: () -> Unit, onOpenPublic: () -> Unit = {}, vm: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory)) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -54,11 +55,23 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, vm: ProfileViewModel = viewM
         ) {
             com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Barbell, height = 150.dp) {
                 Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                    com.fitcrat.app.ui.social.Avatar(user.avatar_url, user.name, 64.dp, androidx.compose.ui.Modifier.clickable(onClick = onOpenPublic), ring = true)
                     Text(
                         user.name ?: "Atleta", style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White,
                     )
                     Text(user.email, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+                }
+            }
+
+            // atalho para o perfil público: foto, seguidores e posts
+            Card(onClick = onOpenPublic, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = androidx.compose.ui.graphics.Color.White)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Meu perfil na comunidade", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text("Foto, bio, seguidores e suas atividades postadas", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("›", style = MaterialTheme.typography.headlineMedium)
                 }
             }
 
@@ -71,6 +84,8 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, vm: ProfileViewModel = viewM
                 }
                 Form(vm, ui)
             }
+
+            VoiceSettings()
 
             OutlinedButton(onClick = onLogout, Modifier.fillMaxWidth()) { Text("Sair da conta") }
             Spacer(Modifier.height(8.dp))

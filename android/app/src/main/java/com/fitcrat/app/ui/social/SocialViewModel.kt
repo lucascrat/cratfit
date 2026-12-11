@@ -10,6 +10,7 @@ import com.fitcrat.app.data.CommentDto
 import com.fitcrat.app.data.CommunityDto
 import com.fitcrat.app.data.EventDto
 import com.fitcrat.app.data.FeedItemDto
+import com.fitcrat.app.data.PersonDto
 import com.fitcrat.app.data.SocialRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,10 +22,30 @@ data class Section<T>(val items: List<T> = emptyList(), val loading: Boolean = f
 
 data class CommentsUi(val activity: FeedItemDto, val items: List<CommentDto> = emptyList(), val loading: Boolean = true, val sending: Boolean = false)
 
-class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
+/** Uma lista do feed com rolagem infinita. */
+data class FeedState(
+    val items: List<FeedItemDto> = emptyList(),
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val refreshing: Boolean = false,
+    val end: Boolean = false,
+    val error: String? = null,
+)
 
-    private val _feed = MutableStateFlow(Section<FeedItemDto>())
-    val feed: StateFlow<Section<FeedItemDto>> = _feed.asStateFlow()
+class SocialViewModel(private val repo: SocialRepository, val myId: String?) : ViewModel() {
+
+    private val _forYou = MutableStateFlow(FeedState())
+    val forYou: StateFlow<FeedState> = _forYou.asStateFlow()
+    private val _following = MutableStateFlow(FeedState())
+    val following: StateFlow<FeedState> = _following.asStateFlow()
+    private fun flow(f: Boolean) = if (f) _following else _forYou
+
+    private val _suggested = MutableStateFlow<List<PersonDto>>(emptyList())
+    val suggested: StateFlow<List<PersonDto>> = _suggested.asStateFlow()
+
+    private val _search = MutableStateFlow(Section<PersonDto>())
+    val search: StateFlow<Section<PersonDto>> = _search.asStateFlow()
+    private var searchJob: kotlinx.coroutines.Job? = null
 
     private val _communities = MutableStateFlow(Section<CommunityDto>())
     val communities: StateFlow<Section<CommunityDto>> = _communities.asStateFlow()
@@ -44,14 +65,33 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
     /** ids com uma ação em andamento (evita duplo toque em curtir/entrar). */
     private val busy = mutableSetOf<String>()
 
-    init { loadFeed(); loadCommunities(); loadEvents() }
+    init { refresh(false); loadSuggestions(); loadCommunities(); loadEvents() }
 
     // ---- feed ----
-    fun loadFeed() = viewModelScope.launch {
-        _feed.update { it.copy(loading = true, error = null) }
-        repo.feed()
-            .onSuccess { l -> _feed.value = Section(l) }
-            .onFailure { e -> _feed.update { it.copy(loading = false, error = e.message) } }
+    fun refresh(following: Boolean, pull: Boolean = false) = viewModelScope.launch {
+        val f = flow(following)
+        f.update { it.copy(loading = it.items.isEmpty(), refreshing = pull, error = null) }
+        repo.feed(following)
+            .onSuccess { l -> f.value = FeedState(items = l, end = l.size < PAGE) }
+            .onFailure { e -> f.update { it.copy(loading = false, refreshing = false, error = e.message) } }
+    }
+
+    /** Chamado quando a lista chega perto do fim. */
+    fun loadMore(following: Boolean) {
+        val f = flow(following)
+        val s = f.value
+        if (s.loading || s.loadingMore || s.end || s.items.isEmpty()) return
+        f.update { it.copy(loadingMore = true) }
+        viewModelScope.launch {
+            repo.feed(following, before = s.items.last().created_at)
+                .onSuccess { l -> f.update { cur -> cur.copy(items = (cur.items + l).distinctBy { it.id }, loadingMore = false, end = l.size < PAGE) } }
+                .onFailure { e -> f.update { it.copy(loadingMore = false) }; _message.value = e.message }
+        }
+    }
+
+    private fun editItems(transform: (FeedItemDto) -> FeedItemDto) {
+        _forYou.update { it.copy(items = it.items.map(transform)) }
+        _following.update { it.copy(items = it.items.map(transform)) }
     }
 
     fun toggleLike(item: FeedItemDto) {
@@ -66,11 +106,52 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
         }
     }
 
-    private fun setLike(id: String, liked: Boolean) = _feed.update { s ->
-        s.copy(items = s.items.map { f ->
-            if (f.id != id || f.liked_by_me == liked) f
-            else f.copy(liked_by_me = liked, likes_count = ((f.likes_count ?: 0.0) + if (liked) 1 else -1).coerceAtLeast(0.0))
-        })
+    private fun setLike(id: String, liked: Boolean) = editItems { f ->
+        if (f.id != id || f.liked_by_me == liked) f
+        else f.copy(liked_by_me = liked, likes_count = ((f.likes_count ?: 0.0) + if (liked) 1 else -1).coerceAtLeast(0.0))
+    }
+
+    /** Seguir/deixar de seguir (do feed, da busca ou das sugestões). */
+    fun toggleFollow(userId: String) {
+        if (!busy.add("f:$userId")) return
+        viewModelScope.launch {
+            repo.toggleFollow(userId)
+                .onSuccess { r ->
+                    editItems { if (it.user_id == userId) it.copy(author_followed = r.following) else it }
+                    _suggested.update { l -> l.map { if (it.id == userId) it.copy(is_following = r.following, followers_count = r.followers_count.toDouble()) else it } }
+                    _search.update { s -> s.copy(items = s.items.map { if (it.id == userId) it.copy(is_following = r.following, followers_count = r.followers_count.toDouble()) else it }) }
+                    if (r.following) _message.value = "Seguindo! As atividades aparecem na aba Seguindo."
+                    refresh(true)
+                }
+                .onFailure { e -> _message.value = e.message }
+            busy.remove("f:$userId")
+        }
+    }
+
+    fun unpublish(item: FeedItemDto) = viewModelScope.launch {
+        repo.unpublish(item.id)
+            .onSuccess {
+                _forYou.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
+                _following.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
+                _message.value = "Atividade retirada do feed."
+            }
+            .onFailure { e -> _message.value = e.message }
+    }
+
+    // ---- pessoas ----
+    private fun loadSuggestions() = viewModelScope.launch {
+        repo.search("").onSuccess { l -> _suggested.value = l.filterNot { it.is_following }.take(12) }
+    }
+
+    fun searchPeople(q: String) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(300)
+            _search.update { it.copy(loading = true, error = null) }
+            repo.search(q)
+                .onSuccess { _search.value = Section(it) }
+                .onFailure { e -> _search.update { it.copy(loading = false, error = e.message) } }
+        }
     }
 
     // ---- comentários ----
@@ -96,13 +177,12 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
                     repo.comments(c.activity.id).onSuccess { l ->
                         _comments.update { cur -> cur?.takeIf { it.activity.id == c.activity.id }?.copy(items = l, sending = false) }
                     }
-                    _feed.update { s -> s.copy(items = s.items.map { f -> if (f.id == c.activity.id) f.copy(comments_count = (f.comments_count ?: 0.0) + 1) else f }) }
+                    editItems { f -> if (f.id == c.activity.id) f.copy(comments_count = (f.comments_count ?: 0.0) + 1) else f }
                 }
                 .onFailure { e -> _comments.update { it?.copy(sending = false) }; _message.value = e.message }
             _comments.update { it?.copy(sending = false) }
         }
     }
-
     // ---- comunidades ----
     fun loadCommunities() = viewModelScope.launch {
         _communities.update { it.copy(loading = true, error = null) }
@@ -152,10 +232,11 @@ class SocialViewModel(private val repo: SocialRepository) : ViewModel() {
     }
 
     companion object {
+        const val PAGE = 15
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                SocialViewModel(app.container.social)
+                SocialViewModel(app.container.social, app.container.auth.user.value?.id)
             }
         }
     }

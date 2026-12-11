@@ -150,6 +150,8 @@ const PORT = process.env.PORT || 3000;
 
 server.listen(PORT, '0.0.0.0', () => {
     console.log(`FitCrat API running on port ${PORT}`);
+    // tabelas novas (ex.: seguidores) criadas automaticamente se faltarem
+    require('./db/ensureSchema').ensureSchema().catch((e) => console.error('[schema]', e.message));
 });
 
 module.exports = app;

@@ -37,6 +37,12 @@ class AuthRepository(private val client: ApiClient, private val tokens: TokenSto
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
 
+    /** Atualiza o usuário guardado (ex.: nova foto de perfil). */
+    fun updateUser(u: User) {
+        tokens.saveUser(u)
+        _user.value = u
+    }
+
     fun logout() {
         tokens.clear()
         _user.value = null
