@@ -5,6 +5,7 @@ import android.content.Context
 import com.fitcrat.app.data.ActivityRepository
 import com.fitcrat.app.data.ApiClient
 import com.fitcrat.app.data.AuthRepository
+import com.fitcrat.app.data.GymRepository
 import com.fitcrat.app.data.NutritionRepository
 import com.fitcrat.app.data.PendingActivityStore
 import com.fitcrat.app.data.TokenStore
@@ -25,6 +26,7 @@ class AppContainer(context: Context) {
     val activities = ActivityRepository(apiClient, PendingActivityStore(context, json))
     val runTracker = RunTracker()
     val nutrition = NutritionRepository(apiClient)
+    val gym = GymRepository(apiClient)
 }
 
 class FitCratApp : Application() {
