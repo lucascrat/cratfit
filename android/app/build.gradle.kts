@@ -1,4 +1,4 @@
-import java.util.Properties
+﻿import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -7,12 +7,12 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-// URL da API: pode ser sobrescrita em android/local.properties (api.baseUrl=...), que não vai pro git.
+// URL da API: pode ser sobrescrita em android/local.properties (api.baseUrl=...), que nao vai pro git.
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
-val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "https://api.fitcrat.pro/api/v1/"
+val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "https://fitcrat-api.appbr.pro/api/v1/"
 
 android {
     namespace = "com.fitcrat.app"
