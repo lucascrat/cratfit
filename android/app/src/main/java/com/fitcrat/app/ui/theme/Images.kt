@@ -28,7 +28,8 @@ object Photos {
     val Barbell = u("1517836357463-d25dfeac3438")  // barra e anilhas
     val Dumbbell = u("1583454110551-21f2fa2afe61") // halteres
     val Pullup = u("1526506118085-60ce8714f8c5")   // barra fixa
-    val Shoes = u("1549060279-7e168fcee0c2")       // tênis e barra
+    val Food = u("1490645935967-10de6ba17061")     // refeição saudável
+    val Shoes =u("1549060279-7e168fcee0c2")       // tênis e barra
 }
 
 private val FallbackBrush = Brush.linearGradient(listOf(Color(0xFF16A34A), Color(0xFF4ADE80)))

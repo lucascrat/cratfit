@@ -55,9 +55,13 @@ fun LoginScreen(vm: AuthViewModel) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("FitCrat", color = MaterialTheme.colorScheme.primary, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-        Text("Corrida • Treino • Nutrição", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(32.dp))
+        com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Gym, height = 200.dp) {
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                Text("FitCrat", color = androidx.compose.ui.graphics.Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                Text("Corrida • Treino • Nutrição", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
+            }
+        }
+        Spacer(Modifier.height(28.dp))
 
         if (state.registerMode) {
             OutlinedTextField(

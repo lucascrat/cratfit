@@ -80,6 +80,15 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Food, height = 130.dp) {
+                    Text(
+                        "Nutrição", Modifier.align(Alignment.BottomStart).padding(20.dp),
+                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
+            }
             item { DayHeader(ui.date, ui.loading, vm::changeDay, vm::goToday, onGoals = { goalsOpen = true }) }
             item { SummaryCard(ui.totals.calories, ui.goals.calories, ui.totals.protein, ui.goals.protein, ui.totals.carbs, ui.goals.carbs, ui.totals.fats, ui.goals.fats, ui.goalsSaved) { goalsOpen = true } }
             item { WaterCard(ui.waterMl, ui.goals.waterMl, vm::addWater) }

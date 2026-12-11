@@ -118,8 +118,14 @@ private fun IdleContent(vm: RunViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Atividade", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
+            com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Shoes, height = 150.dp) {
+                Text(
+                    "Atividade", Modifier.align(Alignment.BottomStart).padding(20.dp),
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                    color = androidx.compose.ui.graphics.Color.White,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("running", "walking", "cycling").forEach { t ->
                     FilterChip(

@@ -49,6 +49,8 @@ fun OnboardingScreen(onLogout: () -> Unit, vm: OnboardingViewModel = viewModel(f
         Spacer(Modifier.height(24.dp))
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val photos = com.fitcrat.app.ui.theme.Photos.let { listOf(it.Coach, it.Runner, it.Dumbbell, it.Pullup, it.Gym, it.Barbell, it.Shoes) }
+            com.fitcrat.app.ui.theme.HeroImage(photos[ui.step.ordinal % photos.size], height = 150.dp, scrim = false)
             Text(ui.step.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(ui.step.hint, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))

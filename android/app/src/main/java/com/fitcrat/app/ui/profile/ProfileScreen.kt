@@ -52,8 +52,15 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, vm: ProfileViewModel = viewM
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(user.name ?: "Atleta", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(user.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Barbell, height = 150.dp) {
+                Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                    Text(
+                        user.name ?: "Atleta", style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White,
+                    )
+                    Text(user.email, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+                }
+            }
 
             if (ui.loading) {
                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
