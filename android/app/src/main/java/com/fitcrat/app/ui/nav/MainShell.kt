@@ -1,6 +1,13 @@
 package com.fitcrat.app.ui.nav
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,12 +61,17 @@ fun MainShell(user: User, onLogout: () -> Unit) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
+    // Gravando uma atividade: a barra de abas some e o mapa ocupa a tela inteira (como no Strava).
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.fitcrat.app.FitCratApp
+    val run by app.container.runTracker.state.collectAsState()
+    val hideBar = current == Tab.Run.route && run.phase != com.fitcrat.app.run.RunPhase.Idle
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Cada tela já aplica o espaço da barra de status; sem isso ele era somado duas vezes.
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
+            AnimatedVisibility(!hideBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
             NavigationBar(containerColor = androidx.compose.ui.graphics.Color.White, tonalElevation = 0.dp) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
@@ -76,9 +88,17 @@ fun MainShell(user: User, onLogout: () -> Unit) {
                     )
                 }
             }
+            }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.Home.route, modifier = Modifier.padding(padding)) {
+        NavHost(
+            nav, startDestination = Tab.Home.route, modifier = Modifier.padding(padding),
+            // transições suaves entre telas
+            enterTransition = { fadeIn(tween(240)) + slideInVertically(tween(280)) { it / 24 } },
+            exitTransition = { fadeOut(tween(160)) },
+            popEnterTransition = { fadeIn(tween(240)) },
+            popExitTransition = { fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 24 } },
+        ) {
             Tab.entries.filter { it != Tab.Home && it != Tab.Profile && it != Tab.Run && it != Tab.Nutrition && it != Tab.Gym }.forEach { tab ->
                 composable(tab.route) { ComingSoon(tab.label, tab.soon) }
             }

@@ -12,6 +12,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -40,6 +42,9 @@ class RunTrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
     private val tracker get() = (application as FitCratApp).container.runTracker
+    private val prefs get() = (application as FitCratApp).container.records
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -70,13 +75,29 @@ class RunTrackingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (prefs.voiceCues && tts == null) {
+            tts = TextToSpeech(this) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS &&
+                    (tts?.setLanguage(Locale("pt", "BR")) ?: TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
+            }
+        }
         scope.launch {
             var n = 0
+            var announced = tracker.state.value.splits.size
+            var wasAutoPaused = false
             while (isActive) {
                 delay(1000)
                 tracker.tick()
                 val s = tracker.state.value
                 if (!s.isActive) { stopSelf(); break }
+                if (s.splits.size > announced) {
+                    announced = s.splits.size
+                    speak(VoiceCues.split(s))
+                }
+                if (s.autoPaused != wasAutoPaused) {
+                    wasAutoPaused = s.autoPaused
+                    speak(if (s.autoPaused) "Pausa automática" else "Retomando")
+                }
                 if (++n % 5 == 0) updateNotification(s)
             }
         }
@@ -100,7 +121,7 @@ class RunTrackingService : Service() {
 
     private fun updateNotification(s: RunState) {
         val text = "%.2f km • %s".format(s.distanceM / 1000.0, RunMath.formatDuration(s.elapsedSec)) +
-            if (s.phase == RunPhase.Paused) " (pausado)" else ""
+            when { s.phase == RunPhase.Paused -> " (pausado)"; s.autoPaused -> " (pausa automática)"; else -> "" }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text))
     }
 
@@ -127,7 +148,13 @@ class RunTrackingService : Service() {
         )
     }
 
+    private fun speak(text: String) {
+        if (ttsReady && prefs.voiceCues) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "cue")
+    }
+
     override fun onDestroy() {
+        tts?.shutdown()
+        tts = null
         client.removeLocationUpdates(callback)
         scope.cancel()
         super.onDestroy()

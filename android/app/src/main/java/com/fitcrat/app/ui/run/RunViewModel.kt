@@ -28,7 +28,24 @@ class RunViewModel(
     private val appContext: Context,
     private val tracker: RunTracker,
     private val repo: ActivityRepository,
+    private val records: com.fitcrat.app.data.RecordsStore,
+    private val profile: com.fitcrat.app.data.ProfileRepository,
 ) : ViewModel() {
+
+    val personalRecords = records.records
+
+    private val _autoPause = MutableStateFlow(records.autoPause)
+    val autoPause = _autoPause.asStateFlow()
+    private val _voice = MutableStateFlow(records.voiceCues)
+    val voice = _voice.asStateFlow()
+
+    /** Recordes quebrados na última atividade salva (mostrados num cartão de comemoração). */
+    private val _newRecords = MutableStateFlow<List<com.fitcrat.app.run.NewRecord>>(emptyList())
+    val newRecords = _newRecords.asStateFlow()
+    fun dismissRecords() { _newRecords.value = emptyList() }
+
+    fun setAutoPause(on: Boolean) { records.autoPause = on; _autoPause.value = on }
+    fun setVoice(on: Boolean) { records.voiceCues = on; _voice.value = on }
 
     val state: StateFlow<RunState> = tracker.state
     val pendingCount = repo.pending.count
@@ -53,7 +70,12 @@ class RunViewModel(
     fun clearMessage() { _message.value = null }
 
     fun start() {
-        tracker.start(_type.value)
+        // calorias com o corpo real do perfil (quando houver)
+        profile.profile.value?.let { p ->
+            val age = p.birth_date?.take(4)?.toIntOrNull()?.let { java.time.LocalDate.now().year - it }
+            tracker.setBody(p.weight_kg, p.height_cm, age, p.gender?.let { it == "male" })
+        }
+        tracker.start(_type.value, autoPause = _autoPause.value)
         RunTrackingService.start(appContext)
     }
 
@@ -78,21 +100,29 @@ class RunViewModel(
     fun refresh() {
         viewModelScope.launch {
             _loading.value = true
+            if (profile.profile.value == null) profile.load()
             val synced = repo.syncPending()
             if (synced > 0) _message.value = "$synced atividade(s) pendente(s) enviada(s)."
-            repo.recent().onSuccess { _history.value = it }
+            repo.recent(50).onSuccess { list ->
+                _history.value = list
+                records.seed(list.filter { it.type != "gym" }.map {
+                    com.fitcrat.app.run.ActivitySummary(it.type, it.distanceKm * 1000, it.duration_seconds.toLong(), 0.0)
+                })
+            }
             _loading.value = false
         }
     }
 
     fun save(title: String, effort: Int?, isPublic: Boolean, notes: String) {
         if (_saving.value) return
-        val req = buildRequest(tracker.state.value, title, effort, isPublic, notes)
+        val snapshot = tracker.state.value
+        val req = buildRequest(snapshot, title, effort, isPublic, notes)
+        val summary = com.fitcrat.app.run.RecordsMath.summarize(snapshot)
         viewModelScope.launch {
             _saving.value = true
             when (val r = repo.save(req)) {
-                SaveResult.Sent -> { tracker.reset(); _message.value = "Atividade salva!"; refresh() }
-                SaveResult.Queued -> { tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
+                SaveResult.Sent -> { _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
+                SaveResult.Queued -> { _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
                 is SaveResult.Failed -> _message.value = "Não foi possível salvar: ${r.message}"
             }
             _saving.value = false
@@ -129,7 +159,7 @@ class RunViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                RunViewModel(app.applicationContext, app.container.runTracker, app.container.activities)
+                RunViewModel(app.applicationContext, app.container.runTracker, app.container.activities, app.container.records, app.container.profile)
             }
         }
     }

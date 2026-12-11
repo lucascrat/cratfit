@@ -29,11 +29,8 @@ fun RouteCanvas(route: List<RoutePoint>, modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.primary
     val bg = MaterialTheme.colorScheme.surface
     Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(bg),
+        // o tamanho e o recorte vêm de quem chama (cartão ou tela cheia)
+        modifier = modifier.background(bg),
     ) {
         if (route.size < 2) return@Canvas
         val pad = 24.dp.toPx()

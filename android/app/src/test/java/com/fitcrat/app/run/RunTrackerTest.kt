@@ -99,6 +99,43 @@ class RunTrackerTest {
         assertTrue("calorias ${tr.state.value.calories}", tr.state.value.calories in 40..250)
     }
 
+    @Test fun `pausa automatica para o relogio e volta ao andar`() {
+        val tr = RunTracker()
+        tr.start("running", t0, autoPause = true)
+        tr.walk(60)
+        val moving = tr.state.value
+        // parado 30 s no mesmo lugar
+        for (s in 61..90) { tr.tick(t0 + s * 1000L); tr.onLocation(point(3.0 * 60, s)) }
+        val stopped = tr.state.value
+        assertTrue("deveria estar em pausa automatica", stopped.autoPaused)
+        assertTrue("tempo parado contou: ${stopped.elapsedSec - moving.elapsedSec}s", stopped.elapsedSec - moving.elapsedSec <= 9)
+        // volta a andar
+        for (s in 91..120) { tr.tick(t0 + s * 1000L); tr.onLocation(point(180.0 + 3.0 * (s - 90), s)) }
+        val again = tr.state.value
+        assertTrue(!again.autoPaused)
+        assertEquals(270.0, again.distanceM, 15.0)
+        assertTrue("tempo voltou a correr", again.elapsedSec > stopped.elapsedSec + 20)
+    }
+
+    @Test fun `sem pausa automatica o tempo parado conta`() {
+        val tr = RunTracker()
+        tr.start("running", t0)
+        tr.walk(10)
+        for (s in 11..40) { tr.tick(t0 + s * 1000L); tr.onLocation(point(30.0, s)) }
+        assertEquals(40L, tr.state.value.elapsedSec)
+        assertTrue(!tr.state.value.autoPaused)
+    }
+
+    @Test fun `velocidade maxima e km atual`() {
+        val tr = RunTracker()
+        tr.start("running", t0)
+        tr.walk(400)
+        val s = tr.state.value
+        assertEquals(10.8, s.maxSpeedKmh, 0.6) // 3 m/s
+        assertEquals(200.0, s.currentSplitM, 25.0)
+        assertTrue(s.route.last().elapsedMs != null)
+    }
+
     @Test fun `formatacao`() {
         assertEquals("05:07", RunMath.formatDuration(307))
         assertEquals("1:02:03", RunMath.formatDuration(3723))

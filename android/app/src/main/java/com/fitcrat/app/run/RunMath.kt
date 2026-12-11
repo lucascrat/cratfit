@@ -14,6 +14,8 @@ data class RoutePoint(
     val speed: Double? = null,
     val altitude: Double? = null,
     val accuracy: Float? = null,
+    /** Tempo em movimento (ms) quando o ponto entrou na rota; ignora pausas. */
+    val elapsedMs: Long? = null,
 )
 
 /** Cálculos portados de app/src/utils/fitnessUtils.js e app/src/store/activityStore.js. */
@@ -82,4 +84,36 @@ object RunMath {
     fun bmr(weightKg: Double, heightCm: Double, age: Int, male: Boolean): Double =
         if (male) 66 + 13.7 * weightKg + 5.0 * heightCm - 6.8 * age
         else 655 + 9.6 * weightKg + 1.8 * heightCm - 4.7 * age
+
+    /**
+     * Melhor tempo (s) para cobrir `meters` dentro da rota, em qualquer trecho (como os "melhores esforços" do Strava).
+     * Usa o tempo em movimento de cada ponto, então pausas não contam. Null se a rota for mais curta.
+     */
+    fun bestEffortSec(route: List<RoutePoint>, meters: Double): Int? {
+        if (route.size < 2) return null
+        val cum = DoubleArray(route.size)
+        for (k in 1 until route.size) {
+            val a = route[k - 1]; val b = route[k]
+            cum[k] = cum[k - 1] + haversineM(a.lat, a.lng, b.lat, b.lng)
+        }
+        val target = meters - 0.5 // tolerância de arredondamento do haversine
+        if (cum.last() < target) return null
+        fun t(k: Int) = (route[k].elapsedMs ?: (route[k].timestamp - route[0].timestamp)) / 1000.0
+        var best = Double.MAX_VALUE
+        var j = 0
+        for (i in route.indices) {
+            if (j < i) j = i
+            while (j < route.lastIndex && cum[j] - cum[i] < target) j++
+            val covered = cum[j] - cum[i]
+            if (covered < target) break
+            // interpola dentro do último segmento para não superestimar o trecho
+            val prev = cum[j - 1] - cum[i]
+            val frac = if (covered - prev > 0) ((meters - prev) / (covered - prev)).coerceIn(0.0, 1.0) else 1.0
+            val sec = (t(j - 1) - t(i)) + frac * (t(j) - t(j - 1))
+            if (sec > 0 && sec < best) best = sec
+        }
+        return if (best == Double.MAX_VALUE) null else best.toInt()
+    }
+
+    fun formatSpeedKmh(kmh: Double): String = "%.1f".format(java.util.Locale.US, kmh)
 }

@@ -26,7 +26,7 @@ import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 
-private val RouteColor = Color(0xFF1BDA67)
+private val RouteColor = Color(0xFF16A34A)
 
 /**
  * Trajeto da atividade. Usa o Google Maps quando há chave configurada (android/local.properties);
@@ -35,16 +35,16 @@ private val RouteColor = Color(0xFF1BDA67)
  * @param follow true = acompanha a posição atual (gravando); false = enquadra a rota inteira (revisão).
  */
 @Composable
-fun RouteView(route: List<RoutePoint>, follow: Boolean, modifier: Modifier = Modifier) {
+fun RouteView(route: List<RoutePoint>, follow: Boolean, modifier: Modifier = Modifier, bottomInset: androidx.compose.ui.unit.Dp = 0.dp) {
     if (!BuildConfig.MAPS_ENABLED) {
         RouteCanvas(route, modifier)
         return
     }
-    RouteMap(route, follow, modifier)
+    RouteMap(route, follow, modifier, bottomInset)
 }
 
 @Composable
-private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier) {
+private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier, bottomInset: androidx.compose.ui.unit.Dp) {
     val camera = rememberCameraPositionState()
     var loaded by remember { mutableStateOf(false) }
     val points = remember(route.size) { route.map { LatLng(it.lat, it.lng) } }
@@ -61,7 +61,9 @@ private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifie
     }
 
     GoogleMap(
-        modifier = modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = modifier,
+        // os cartões cobrem a parte de baixo: centraliza a posição na área visível
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomInset),
         cameraPositionState = camera,
         properties = MapProperties(isMyLocationEnabled = false),
         uiSettings = MapUiSettings(
@@ -73,7 +75,7 @@ private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifie
         ),
         onMapLoaded = { loaded = true },
     ) {
-        if (points.size >= 2) Polyline(points = points, color = RouteColor, width = 14f)
+        if (points.size >= 2) Polyline(points = points, color = RouteColor, width = 16f, jointType = com.google.android.gms.maps.model.JointType.ROUND)
         points.firstOrNull()?.let { Circle(center = it, radius = 6.0, fillColor = Color.White, strokeColor = RouteColor) }
         points.lastOrNull()?.let { Circle(center = it, radius = 7.0, fillColor = RouteColor, strokeColor = Color.White) }
     }

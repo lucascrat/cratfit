@@ -35,6 +35,7 @@ class AppContainer(context: Context) {
     val personal = PersonalRepository(apiClient)
     val fasting = FastingStore(context, json)
     val social = SocialRepository(apiClient)
+    val records = com.fitcrat.app.data.RecordsStore(context, json)
 }
 
 class FitCratApp : Application() {

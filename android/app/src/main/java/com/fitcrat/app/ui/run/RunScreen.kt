@@ -4,33 +4,65 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,24 +76,39 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fitcrat.app.data.ActivityDto
+import com.fitcrat.app.run.Effort
+import com.fitcrat.app.run.NewRecord
+import com.fitcrat.app.run.RecordsMath
 import com.fitcrat.app.run.RunMath
 import com.fitcrat.app.run.RunPhase
 import com.fitcrat.app.run.RunState
+import com.fitcrat.app.run.TypeRecords
+import com.fitcrat.app.ui.theme.HeroImage
+import com.fitcrat.app.ui.theme.Photos
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val EFFORTS = listOf(
     1 to "😌 Muito leve", 2 to "🙂 Leve", 3 to "😐 Moderado", 4 to "😤 Intenso", 5 to "🔥 Máximo",
 )
+private val Dark = Color(0xFF14231A)
+private val Warn = Color(0xFFF59E0B)
+private val Stop = Color(0xFFDC2626)
 
 @Composable
 fun RunScreen(vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
@@ -81,17 +128,36 @@ fun RunScreen(vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
         onDispose { view.keepScreenOn = false }
     }
 
-    Box(Modifier.fillMaxSize().statusBarsPadding()) {
-        when (state.phase) {
-            RunPhase.Idle -> IdleContent(vm)
-            RunPhase.Running, RunPhase.Paused -> ActiveContent(state, vm)
-            RunPhase.Review -> ReviewContent(state, vm)
+    val screen = when (state.phase) {
+        RunPhase.Idle -> 0
+        RunPhase.Running, RunPhase.Paused -> 1
+        RunPhase.Review -> 2
+    }
+    Box(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            targetState = screen,
+            transitionSpec = { (fadeIn() + slideInVertically { it / 6 }) togetherWith fadeOut() },
+            label = "run-phase",
+        ) { target ->
+            when (target) {
+                0 -> IdleContent(vm)
+                1 -> ActiveContent(state, vm)
+                else -> ReviewContent(state, vm)
+            }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 }
 
-// ---------------------------------------------------------------- início + histórico
+private fun isCycling(type: String) = type == "cycling"
+
+private fun typeIcon(type: String): ImageVector = when (type) {
+    "walking" -> Icons.AutoMirrored.Filled.DirectionsWalk
+    "cycling" -> Icons.AutoMirrored.Filled.DirectionsBike
+    else -> Icons.AutoMirrored.Filled.DirectionsRun
+}
+
+// ================================================================ início: esporte, ajustes, recordes, histórico
 
 @Composable
 private fun IdleContent(vm: RunViewModel) {
@@ -99,6 +165,10 @@ private fun IdleContent(vm: RunViewModel) {
     val history by vm.history.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val pending by vm.pendingCount.collectAsStateWithLifecycle()
+    val autoPause by vm.autoPause.collectAsStateWithLifecycle()
+    val voice by vm.voice.collectAsStateWithLifecycle()
+    val records by vm.personalRecords.collectAsStateWithLifecycle()
+    val newRecords by vm.newRecords.collectAsStateWithLifecycle()
 
     val permissions = remember {
         buildList {
@@ -113,129 +183,274 @@ private fun IdleContent(vm: RunViewModel) {
     }
 
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Shoes, height = 150.dp) {
-                Text(
-                    "Atividade", Modifier.align(Alignment.BottomStart).padding(20.dp),
-                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                    color = androidx.compose.ui.graphics.Color.White,
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("running", "walking", "cycling").forEach { t ->
-                    FilterChip(
-                        selected = type == t,
-                        onClick = { vm.selectType(t) },
-                        label = { Text(RunViewModel.typeLabel(t)) },
-                    )
+            HeroImage(Photos.Shoes, height = 170.dp) {
+                Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
+                    Text("Gravar", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+                    Text("Nova atividade", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = { launcher.launch(permissions) },
-                modifier = Modifier.fillMaxWidth().height(64.dp),
-            ) { Text("INICIAR", fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+        }
+
+        if (newRecords.isNotEmpty()) item { RecordsCelebration(newRecords, vm::dismissRecords) }
+
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("running", "walking", "cycling").forEach { t ->
+                    SportCard(t, selected = type == t, Modifier.weight(1f)) { vm.selectType(t) }
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    ToggleRow("Pausa automática", "Para o relógio quando você para", autoPause, vm::setAutoPause)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    ToggleRow("Avisos de voz", "Tempo e ritmo a cada km", voice, vm::setVoice)
+                }
+            }
+        }
+
+        item {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Surface(
+                    onClick = { launcher.launch(permissions) },
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(120.dp).shadow(12.dp, CircleShape),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("INICIAR", color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                    }
+                }
+            }
             if (pending > 0) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "$pending atividade(s) aguardando envio (sem internet).",
-                    color = MaterialTheme.colorScheme.tertiary,
-                    style = MaterialTheme.typography.bodySmall,
+                    color = Warn, style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+        }
+
+        item { RecordsSection(type, records[type]) }
+
+        item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Histórico", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Histórico", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 else TextButton(onClick = vm::refresh) { Text("Atualizar") }
             }
         }
-        if (history.isEmpty() && !loading) {
+        val runs = history.filter { it.type != "gym" }
+        if (runs.isEmpty() && !loading) {
             item { Text("Nenhuma atividade ainda. Bora começar!", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        items(history, key = { it.id }) { HistoryItem(it) }
+        items(runs, key = { it.id }) { HistoryItem(it) }
+    }
+}
+
+@Composable
+private fun SportCard(type: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val bg = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+    Card(onClick = onClick, modifier = modifier, colors = CardDefaults.cardColors(containerColor = bg, contentColor = fg)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(typeIcon(type), null, Modifier.size(30.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(RunViewModel.typeLabel(type), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+@Composable
+private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun RecordsCelebration(list: List<NewRecord>, onClose: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF4D6), contentColor = Color(0xFF5B4300))) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFF2A900), modifier = Modifier.size(30.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    if (list.size == 1) "Novo recorde pessoal!" else "${list.size} recordes pessoais!",
+                    fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Fechar") }
+            }
+            list.forEach { r ->
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    Text(r.label, Modifier.weight(1f))
+                    Text(r.value, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordsSection(type: String, r: TypeRecords?) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFF2A900))
+            Spacer(Modifier.width(8.dp))
+            Text("Melhores marcas • ${RunViewModel.typeLabel(type)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        val tiles = buildList {
+            RecordsMath.effortsFor(type).forEach { e ->
+                add(e.label to (r?.efforts?.get(e.name)?.let { RunMath.formatDuration(it.toLong()) } ?: "—"))
+            }
+            add("Maior distância" to (r?.longestM?.takeIf { it > 0 }?.let { "%.2f km".format(Locale.US, it / 1000) } ?: "—"))
+            add("Maior duração" to (r?.longestSec?.takeIf { it > 0 }?.let { RunMath.formatDuration(it) } ?: "—"))
+            if (isCycling(type)) {
+                add("Maior subida" to (r?.mostElevationM?.takeIf { it > 0 }?.let { "%.0f m".format(it) } ?: "—"))
+            } else {
+                add("Ritmo médio" to (r?.fastestPaceSecPerKm?.let { "${RunMath.formatPace(it)} /km" } ?: "—"))
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(tiles) { (label, value) ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.width(124.dp).padding(14.dp)) {
+                        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
+                            color = if (value == "—") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+        if (r?.efforts.isNullOrEmpty() && RecordsMath.effortsFor(type).isNotEmpty()) {
+            Text(
+                "Os melhores tempos de 1 km, 5 km e 10 km aparecem depois que você grava atividades por este app.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
 @Composable
 private fun HistoryItem(a: ActivityDto) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(a.title ?: RunViewModel.typeLabel(a.type), fontWeight = FontWeight.Bold)
-            Text(formatDate(a.created_at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Stat("Distância", "%.2f km".format(a.distanceKm), small = true)
-                Stat("Tempo", RunMath.formatDuration(a.duration_seconds.toLong()), small = true)
-                Stat("Pace", (a.pace ?: "--:--"), small = true)
-                Stat("Kcal", a.calories.toString(), small = true)
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { Icon(typeIcon(a.type), null, tint = MaterialTheme.colorScheme.primary) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(a.title ?: RunViewModel.typeLabel(a.type), fontWeight = FontWeight.Bold)
+                Text(formatDate(a.created_at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    MiniStat("Distância", "%.2f km".format(Locale.US, a.distanceKm))
+                    MiniStat("Tempo", RunMath.formatDuration(a.duration_seconds.toLong()))
+                    if (isCycling(a.type)) {
+                        val kmh = if (a.duration_seconds > 0) a.distanceKm / a.duration_seconds * 3600 else 0.0
+                        MiniStat("Velocidade", "%.1f km/h".format(Locale.US, kmh))
+                    } else MiniStat("Ritmo", a.pace ?: "--:--")
+                }
             }
         }
     }
 }
 
-// ---------------------------------------------------------------- gravando
+@Composable
+private fun MiniStat(label: String, value: String) {
+    Column {
+        Text(value, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+// ================================================================ gravando: mapa em tela cheia + cartões
 
 @Composable
 private fun ActiveContent(s: RunState, vm: RunViewModel) {
     var confirmFinish by rememberSaveable { mutableStateOf(false) }
     val paused = s.phase == RunPhase.Paused
+    val cycling = isCycling(s.type)
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            if (paused) "PAUSADO" else RunViewModel.typeLabel(s.type).uppercase(),
-            color = if (paused) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            RunMath.formatDuration(s.elapsedSec),
-            fontSize = 64.sp, fontWeight = FontWeight.Bold,
-        )
-        Text("%.2f".format(s.distanceM / 1000.0), fontSize = 72.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("quilômetros", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(16.dp))
+    Box(Modifier.fillMaxSize()) {
+        RouteView(s.route, follow = true, modifier = Modifier.fillMaxSize(), bottomInset = 380.dp)
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Stat("Pace atual", RunMath.formatPace(s.currentPaceSecPerKm))
-            Stat("Pace médio", RunMath.formatPace(s.averagePaceSecPerKm))
-            Stat("Kcal", s.calories.toString())
-        }
-        Spacer(Modifier.height(12.dp))
-        GpsLabel(s.gpsAccuracyM)
-        Spacer(Modifier.height(12.dp))
-
-        RouteView(s.route, follow = true)
-
-        if (s.splits.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Text("Parciais", fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-            s.splits.forEachIndexed { i, sec ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                    Text("km ${i + 1}", Modifier.weight(1f))
-                    Text(RunMath.formatPace(sec))
+        // ---- topo: esporte + GPS e aviso de pausa
+        Column(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Pill {
+                    Icon(typeIcon(s.type), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(6.dp))
+                    Text(RunViewModel.typeLabel(s.type), fontWeight = FontWeight.Bold)
+                }
+                GpsPill(s.gpsAccuracyM)
+            }
+            AnimatedVisibility(paused || s.autoPaused, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+                Surface(shape = RoundedCornerShape(14.dp), color = Warn, contentColor = Color.White, shadowElevation = 6.dp) {
+                    Text(
+                        if (paused) "PAUSADO" else "PAUSA AUTOMÁTICA • ande para continuar",
+                        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(
-                onClick = { if (paused) vm.resume() else vm.pause() },
-                modifier = Modifier.weight(1f).height(56.dp),
-            ) { Text(if (paused) "Retomar" else "Pausar") }
-            Button(
-                onClick = { confirmFinish = true },
-                modifier = Modifier.weight(1f).height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-            ) { Text("Finalizar") }
+        // ---- base: cartão de métricas + controles
+        Surface(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+            color = Color.White,
+            shadowElevation = 18.dp,
+        ) {
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
+                Spacer(Modifier.height(10.dp))
+                Text("Tempo", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    RunMath.formatDuration(s.elapsedSec), Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center, fontSize = 52.sp, fontWeight = FontWeight.Black, color = Dark,
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    BigMetric("Distância (km)", "%.2f".format(Locale.US, s.distanceM / 1000), Modifier.weight(1f))
+                    if (cycling) BigMetric("Velocidade (km/h)", RunMath.formatSpeedKmh(s.currentSpeedKmh), Modifier.weight(1f))
+                    else BigMetric("Ritmo atual (/km)", RunMath.formatPace(s.currentPaceSecPerKm), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    if (cycling) SmallMetric("Média", "${RunMath.formatSpeedKmh(s.averageSpeedKmh)} km/h", Modifier.weight(1f))
+                    else SmallMetric("Ritmo médio", RunMath.formatPace(s.averagePaceSecPerKm), Modifier.weight(1f))
+                    SmallMetric("Kcal", s.calories.toString(), Modifier.weight(1f))
+                    SmallMetric("Subida", "%.0f m".format(s.elevationGainM), Modifier.weight(1f))
+                    SmallMetric("Vel. máx", RunMath.formatSpeedKmh(s.maxSpeedKmh), Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(12.dp))
+                CurrentKm(s)
+                Spacer(Modifier.height(16.dp))
+                Controls(
+                    paused = paused,
+                    onPause = vm::pause,
+                    onResume = vm::resume,
+                    onFinish = { confirmFinish = true },
+                )
+            }
         }
     }
 
@@ -251,17 +466,101 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
 }
 
 @Composable
-private fun GpsLabel(accuracy: Float?) {
-    val (text, color) = when {
-        accuracy == null -> "Buscando sinal de GPS…" to MaterialTheme.colorScheme.onSurfaceVariant
-        accuracy <= 15f -> "GPS ótimo (±${accuracy.toInt()} m)" to MaterialTheme.colorScheme.primary
-        accuracy <= 40f -> "GPS bom (±${accuracy.toInt()} m)" to MaterialTheme.colorScheme.tertiary
-        else -> "GPS fraco (±${accuracy.toInt()} m)" to MaterialTheme.colorScheme.error
+private fun Pill(content: @Composable () -> Unit) {
+    Surface(shape = CircleShape, color = Color.White, shadowElevation = 6.dp) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
     }
-    Text(text, color = color, style = MaterialTheme.typography.bodySmall)
 }
 
-// ---------------------------------------------------------------- revisão / salvar
+@Composable
+private fun GpsPill(accuracy: Float?) {
+    val (text, color) = when {
+        accuracy == null -> "Buscando GPS" to MaterialTheme.colorScheme.onSurfaceVariant
+        accuracy <= 15f -> "GPS ótimo" to MaterialTheme.colorScheme.primary
+        accuracy <= 40f -> "GPS bom" to Warn
+        else -> "GPS fraco" to Stop
+    }
+    Pill {
+        Icon(Icons.Filled.GpsFixed, null, Modifier.size(16.dp), tint = color)
+        Spacer(Modifier.width(6.dp))
+        Text(text + (accuracy?.let { " ±${it.toInt()} m" } ?: ""), style = MaterialTheme.typography.labelLarge, color = color)
+    }
+}
+
+@Composable
+private fun BigMetric(label: String, value: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Dark)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SmallMetric(label: String, value: String, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Dark, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/** Progresso do km em andamento e a última parcial. */
+@Composable
+private fun CurrentKm(s: RunState) {
+    val progress by animateFloatAsState((s.currentSplitM / 1000.0).toFloat().coerceIn(0f, 1f), label = "km")
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+            Row {
+                Text("Km ${s.splits.size + 1}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("${s.currentSplitM.toInt()} m • ${RunMath.formatDuration(s.currentSplitSec)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { progress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
+                trackColor = MaterialTheme.colorScheme.primaryContainer,
+            )
+            s.splits.lastOrNull()?.let {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Km ${s.splits.size} em ${RunMath.formatPace(it)}",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+/** Gravando: um botão de pausa. Pausado: retomar (verde) e finalizar (escuro), como no Strava. */
+@Composable
+private fun Controls(paused: Boolean, onPause: () -> Unit, onResume: () -> Unit, onFinish: () -> Unit) {
+    AnimatedContent(
+        targetState = paused,
+        transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.85f)) togetherWith fadeOut() },
+        label = "controls",
+        modifier = Modifier.fillMaxWidth(),
+    ) { isPaused ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            if (!isPaused) {
+                RoundButton(Icons.Filled.Pause, "Pausar", Dark, 84.dp, onPause)
+            } else {
+                RoundButton(Icons.Filled.PlayArrow, "Retomar", MaterialTheme.colorScheme.primary, 84.dp, onResume)
+                RoundButton(Icons.Filled.Stop, "Finalizar", Stop, 84.dp, onFinish)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoundButton(icon: ImageVector, label: String, color: Color, size: Dp, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(onClick = onClick, shape = CircleShape, color = color, contentColor = Color.White, shadowElevation = 8.dp, modifier = Modifier.size(size)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, label, Modifier.size(size / 2)) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(label, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+// ================================================================ revisão / salvar
 
 @Composable
 private fun ReviewContent(s: RunState, vm: RunViewModel) {
@@ -271,71 +570,104 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
     var isPublic by rememberSaveable { mutableStateOf(true) }
     var notes by rememberSaveable { mutableStateOf("") }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val cycling = isCycling(s.type)
+    val summary = remember(s.route.size, s.type) { RecordsMath.summarize(s) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Resumo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Stat("Distância", "%.2f km".format(s.distanceM / 1000.0))
-            Stat("Tempo", RunMath.formatDuration(s.elapsedSec))
-            Stat("Pace", RunMath.formatPace(s.averagePaceSecPerKm))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Stat("Kcal", s.calories.toString())
-            Stat("Subida", "%.0f m".format(s.elevationGainM))
-        }
-        RouteView(s.route, follow = false)
-
-        OutlinedTextField(
-            value = title, onValueChange = { title = it.take(200) },
-            label = { Text("Título") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        )
-
-        Text("Como foi o esforço?", fontWeight = FontWeight.Bold)
-        EFFORTS.chunked(3).forEach { rowItems ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowItems.forEach { (level, label) ->
-                    FilterChip(
-                        selected = effort == level,
-                        onClick = { effort = if (effort == level) null else level },
-                        label = { Text(label) },
-                    )
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Box {
+            RouteView(
+                s.route, follow = false,
+                modifier = Modifier.fillMaxWidth().height(320.dp)
+                    .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)),
+            )
+            Box(Modifier.statusBarsPadding().padding(12.dp)) {
+                Pill {
+                    Icon(typeIcon(s.type), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Resumo da atividade", fontWeight = FontWeight.Bold)
                 }
             }
         }
 
-        OutlinedTextField(
-            value = notes, onValueChange = { notes = it.take(1000) },
-            label = { Text("Notas (opcional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2,
-        )
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Atividade pública")
-                Text("Aparece no feed da comunidade", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // ---- métricas em cartões
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricCard("Distância", "%.2f km".format(Locale.US, s.distanceM / 1000), Modifier.weight(1f), highlight = true)
+                MetricCard("Tempo", RunMath.formatDuration(s.elapsedSec), Modifier.weight(1f), highlight = true)
             }
-            Switch(checked = isPublic, onCheckedChange = { isPublic = it })
-        }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (cycling) MetricCard("Vel. média", "${RunMath.formatSpeedKmh(s.averageSpeedKmh)} km/h", Modifier.weight(1f))
+                else MetricCard("Ritmo médio", "${RunMath.formatPace(s.averagePaceSecPerKm)} /km", Modifier.weight(1f))
+                MetricCard("Vel. máx", "${RunMath.formatSpeedKmh(s.maxSpeedKmh)} km/h", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricCard("Calorias", "${s.calories} kcal", Modifier.weight(1f))
+                MetricCard("Subida", "%.0f m".format(s.elevationGainM), Modifier.weight(1f))
+            }
 
-        if (s.distanceM < 50) {
-            Text(
-                "Distância muito curta (menos de 50 m). Você pode descartar esta atividade.",
-                color = MaterialTheme.colorScheme.tertiary, textAlign = TextAlign.Start,
+            if (s.splits.isNotEmpty()) SplitsChart(s.splits, cycling)
+
+            if (summary.efforts.isNotEmpty()) {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Melhores esforços", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Effort.entries.forEach { e ->
+                            summary.efforts[e]?.let { sec ->
+                                Row {
+                                    Text(e.label, Modifier.weight(1f))
+                                    Text(RunMath.formatDuration(sec.toLong()), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text("Detalhes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = title, onValueChange = { title = it.take(200) },
+                label = { Text("Título") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
-        }
 
-        Button(
-            onClick = { vm.save(title, effort, isPublic, notes) },
-            enabled = !saving,
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-        ) {
-            if (saving) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            else Text("Salvar atividade", fontWeight = FontWeight.Bold)
-        }
-        TextButton(onClick = { confirmDiscard = true }, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
-            Text("Descartar", color = MaterialTheme.colorScheme.error)
+            Text("Como foi o esforço?", fontWeight = FontWeight.Bold)
+            EFFORTS.chunked(3).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowItems.forEach { (level, label) ->
+                        FilterChip(
+                            selected = effort == level,
+                            onClick = { effort = if (effort == level) null else level },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = notes, onValueChange = { notes = it.take(1000) },
+                label = { Text("Notas (opcional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2,
+            )
+
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    ToggleRow("Atividade pública", "Aparece no feed da comunidade", isPublic) { isPublic = it }
+                }
+            }
+
+            if (s.distanceM < 50) {
+                Text("Distância muito curta (menos de 50 m). Você pode descartar esta atividade.", color = Warn)
+            }
+
+            Button(
+                onClick = { vm.save(title, effort, isPublic, notes) },
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth().height(58.dp),
+            ) {
+                if (saving) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
+                else Text("Salvar atividade", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            }
+            TextButton(onClick = { confirmDiscard = true }, enabled = !saving, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                Text("Descartar", color = Stop)
+            }
         }
     }
 
@@ -344,23 +676,57 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Descartar atividade?") },
             text = { Text("Os dados desta atividade serão perdidos e não poderão ser recuperados.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard() }) { Text("Descartar", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard() }) { Text("Descartar", color = Stop) } },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Voltar") } },
         )
     }
 }
 
-// ---------------------------------------------------------------- utilidades
-
 @Composable
-private fun Stat(label: String, value: String, small: Boolean = false) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = if (small) 16.sp else 24.sp, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun MetricCard(label: String, value: String, modifier: Modifier, highlight: Boolean = false) {
+    val bg = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fg = if (highlight) Color.White else MaterialTheme.colorScheme.onSurface
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = bg, contentColor = fg)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = fg.copy(alpha = 0.75f))
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
+/** Parciais por km em barras: quanto mais rápido, maior a barra; o km mais rápido fica em verde forte. */
+@Composable
+private fun SplitsChart(splits: List<Int>, cycling: Boolean) {
+    val fastest = splits.min()
+    val slowest = splits.max()
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Parciais", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            splits.forEachIndexed { i, sec ->
+                // barra proporcional à velocidade: o mais lento ainda aparece com 35%
+                val frac = if (slowest == fastest) 1f else 0.35f + 0.65f * (slowest - sec).toFloat() / (slowest - fastest)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}", Modifier.width(28.dp), fontWeight = FontWeight.Bold)
+                    Box(Modifier.weight(1f).height(22.dp)) {
+                        Box(
+                            Modifier.fillMaxHeight().fillMaxWidth(frac).clip(RoundedCornerShape(6.dp))
+                                .background(if (sec == fastest) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        if (cycling) "${RunMath.formatSpeedKmh(3600.0 / sec)} km/h" else RunMath.formatPace(sec),
+                        Modifier.width(76.dp), textAlign = TextAlign.End, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ================================================================ utilidades
+
 private fun formatDate(iso: String?): String = runCatching {
     OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm"))
 }.getOrDefault("")
