@@ -93,6 +93,7 @@ app.use('/api/v1/communities', apiLimiter, require('./routes/communities'));
 app.use('/api/v1/events', apiLimiter, require('./routes/events'));
 app.use('/api/v1/training', apiLimiter, require('./routes/training'));
 app.use('/api/v1/nutrition', apiLimiter, require('./routes/nutrition'));
+app.use('/api/v1/ai', apiLimiter, require('./routes/personal'));
 app.use('/api/v1/exercises', apiLimiter, require('./routes/exercises'));
 app.use('/api/v1/videos', apiLimiter, require('./routes/videos'));
 app.use('/api/v1/sponsors', apiLimiter, require('./routes/sponsors'));

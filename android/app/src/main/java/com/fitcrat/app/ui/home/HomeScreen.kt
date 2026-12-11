@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
 fun HomeScreen(
     name: String?,
     onOpenProfile: () -> Unit,
+    onOpenPersonal: () -> Unit,
     vm: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -67,6 +68,13 @@ fun HomeScreen(
                     Text("Com peso, altura e objetivo o app calcula suas metas de calorias.", style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = onOpenProfile) { Text("Abrir perfil") }
                 }
+            }
+        }
+
+        Card(onClick = onOpenPersonal, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("Personal IA", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("Tire dúvidas e peça treinos personalizados, 24h.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
