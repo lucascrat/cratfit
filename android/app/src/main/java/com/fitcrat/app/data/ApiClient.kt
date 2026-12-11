@@ -17,7 +17,9 @@ import okhttp3.Route
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
 interface FitcratApi {
@@ -29,6 +31,12 @@ interface FitcratApi {
 
     @POST("auth/google")
     suspend fun google(@Body body: GoogleRequest): retrofit2.Response<Envelope<AuthData>>
+
+    @POST("activities")
+    suspend fun createActivity(@Body body: CreateActivityRequest): retrofit2.Response<Envelope<ActivityDto>>
+
+    @GET("activities/mine")
+    suspend fun myActivities(@Query("limit") limit: Int = 20): retrofit2.Response<Envelope<List<ActivityDto>>>
 }
 
 class ApiClient(private val tokens: TokenStore, val json: Json) {

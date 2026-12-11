@@ -1,0 +1,144 @@
+package com.fitcrat.app.run
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.fitcrat.app.FitCratApp
+import com.fitcrat.app.MainActivity
+import com.fitcrat.app.R
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.location.LocationRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Serviço em primeiro plano: mantém o GPS e o cronômetro rodando com a tela apagada
+ * ou o app em segundo plano. O estado fica no RunTracker.
+ */
+class RunTrackingService : Service() {
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val client by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    private val tracker get() = (application as FitCratApp).container.runTracker
+
+    private val callback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) {
+            for (l in result.locations) {
+                tracker.onLocation(
+                    RoutePoint(
+                        lat = l.latitude,
+                        lng = l.longitude,
+                        timestamp = l.time,
+                        speed = if (l.hasSpeed()) l.speed.toDouble() else null,
+                        altitude = if (l.hasAltitude()) l.altitude else null,
+                        accuracy = if (l.hasAccuracy()) l.accuracy else null,
+                    )
+                )
+            }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        createChannel()
+        ServiceCompat.startForeground(
+            this, NOTIFICATION_ID, buildNotification("Gravando atividade…"),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
+        )
+        if (!startLocationUpdates()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        scope.launch {
+            var n = 0
+            while (isActive) {
+                delay(1000)
+                tracker.tick()
+                val s = tracker.state.value
+                if (!s.isActive) { stopSelf(); break }
+                if (++n % 5 == 0) updateNotification(s)
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun startLocationUpdates(): Boolean {
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) return false
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+            .setMinUpdateIntervalMillis(500L)
+            .build()
+        return try {
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper())
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    private fun updateNotification(s: RunState) {
+        val text = "%.2f km • %s".format(s.distanceM / 1000.0, RunMath.formatDuration(s.elapsedSec)) +
+            if (s.phase == RunPhase.Paused) " (pausado)" else ""
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text))
+    }
+
+    private fun buildNotification(text: String): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("FitCrat")
+            .setContentText(text)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .setCategory(NotificationCompat.CATEGORY_WORKOUT)
+            .build()
+    }
+
+    private fun createChannel() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, "Atividade em andamento", NotificationManager.IMPORTANCE_LOW)
+        )
+    }
+
+    override fun onDestroy() {
+        client.removeLocationUpdates(callback)
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "run_tracking"
+        private const val NOTIFICATION_ID = 1001
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(context, Intent(context, RunTrackingService::class.java))
+        }
+    }
+}

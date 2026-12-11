@@ -2,9 +2,12 @@ package com.fitcrat.app
 
 import android.app.Application
 import android.content.Context
+import com.fitcrat.app.data.ActivityRepository
 import com.fitcrat.app.data.ApiClient
 import com.fitcrat.app.data.AuthRepository
+import com.fitcrat.app.data.PendingActivityStore
 import com.fitcrat.app.data.TokenStore
+import com.fitcrat.app.run.RunTracker
 import kotlinx.serialization.json.Json
 
 /** Container de dependências simples (sem framework de DI por enquanto). */
@@ -18,6 +21,8 @@ class AppContainer(context: Context) {
     val tokens = TokenStore(context, json)
     val apiClient = ApiClient(tokens, json)
     val auth = AuthRepository(apiClient, tokens)
+    val activities = ActivityRepository(apiClient, PendingActivityStore(context, json))
+    val runTracker = RunTracker()
 }
 
 class FitCratApp : Application() {
