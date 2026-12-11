@@ -15,6 +15,8 @@ val localProps = Properties().apply {
 val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "https://fitcrat-api.appbr.pro/api/v1/"
 // Chave do Google Maps: só em android/local.properties (maps.apiKey=...), nunca no código nem no git.
 val mapsApiKey: String = localProps.getProperty("maps.apiKey") ?: ""
+// Client ID do tipo Web (nao e segredo) usado como serverClientId no login com Google: android/local.properties (google.webClientId=...).
+val googleWebClientId: String = localProps.getProperty("google.webClientId") ?: ""
 
 android {
     namespace = "com.fitcrat.app"
@@ -28,6 +30,7 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("boolean", "MAPS_ENABLED", mapsApiKey.isNotBlank().toString())
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
@@ -70,6 +73,9 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.3.0")
     implementation("com.google.android.gms:play-services-maps:19.0.0")
     implementation("com.google.maps.android:maps-compose:6.2.1")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

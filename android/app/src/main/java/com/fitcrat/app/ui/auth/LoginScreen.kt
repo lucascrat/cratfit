@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -40,6 +42,7 @@ fun LoginScreen(vm: AuthViewModel) {
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -92,6 +95,15 @@ fun LoginScreen(vm: AuthViewModel) {
         ) {
             if (state.loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             else Text(if (state.registerMode) "Criar conta" else "Entrar", fontWeight = FontWeight.Bold)
+        }
+
+        if (vm.googleEnabled) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { vm.googleSignIn(context) },
+                enabled = !state.loading,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text("Continuar com Google", fontWeight = FontWeight.Bold) }
         }
 
         TextButton(onClick = vm::toggleMode) {

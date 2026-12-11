@@ -1,0 +1,39 @@
+﻿package com.fitcrat.app.ui.auth
+
+import android.content.Context
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+
+sealed interface GoogleResult {
+    data class Token(val idToken: String) : GoogleResult
+    data object Cancelled : GoogleResult
+    data class Error(val message: String) : GoogleResult
+}
+
+/** Pede ao Google (Credential Manager) um id_token para o servidor validar. [activityContext] precisa ser uma Activity. */
+object GoogleSignIn {
+    suspend fun requestIdToken(activityContext: Context, webClientId: String): GoogleResult = try {
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
+            .build()
+        val cred = CredentialManager.create(activityContext).getCredential(activityContext, request).credential
+        if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            GoogleResult.Token(GoogleIdTokenCredential.createFrom(cred.data).idToken)
+        } else GoogleResult.Error("Resposta inesperada do Google.")
+    } catch (_: GetCredentialCancellationException) {
+        GoogleResult.Cancelled
+    } catch (_: NoCredentialException) {
+        GoogleResult.Error("Nenhuma conta Google encontrada neste aparelho.")
+    } catch (_: GoogleIdTokenParsingException) {
+        GoogleResult.Error("Não foi possível ler a resposta do Google.")
+    } catch (e: GetCredentialException) {
+        GoogleResult.Error(e.message ?: "Falha no login com Google.")
+    }
+}

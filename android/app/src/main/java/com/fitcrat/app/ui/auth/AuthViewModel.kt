@@ -1,11 +1,13 @@
 package com.fitcrat.app.ui.auth
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.fitcrat.app.FitCratApp
+import com.fitcrat.app.BuildConfig
 import com.fitcrat.app.data.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +44,26 @@ class AuthViewModel(private val repo: AuthRepository) : ViewModel() {
             val result = if (_state.value.registerMode) repo.register(name, email, password)
             else repo.login(email, password)
             _state.update { it.copy(loading = false, error = result.exceptionOrNull()?.message) }
+        }
+    }
+
+    val googleEnabled: Boolean get() = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+
+    /** Login com Google. [activityContext] deve ser a Activity (só é usado durante a chamada). */
+    fun googleSignIn(activityContext: Context) {
+        if (_state.value.loading) return
+        if (!googleEnabled) {
+            _state.update { it.copy(error = "Login com Google não configurado neste build.") }
+            return
+        }
+        _state.update { it.copy(loading = true, error = null) }
+        viewModelScope.launch {
+            when (val r = GoogleSignIn.requestIdToken(activityContext, BuildConfig.GOOGLE_WEB_CLIENT_ID)) {
+                is GoogleResult.Token ->
+                    _state.update { it.copy(loading = false, error = repo.loginWithGoogle(r.idToken).exceptionOrNull()?.message) }
+                GoogleResult.Cancelled -> _state.update { it.copy(loading = false) }
+                is GoogleResult.Error -> _state.update { it.copy(loading = false, error = r.message) }
+            }
         }
     }
 
