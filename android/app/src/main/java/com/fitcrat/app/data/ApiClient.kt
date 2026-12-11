@@ -16,9 +16,13 @@ import okhttp3.Response
 import okhttp3.Route
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import kotlinx.serialization.json.JsonElement
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
 import retrofit2.http.Query
 import java.util.concurrent.TimeUnit
 
@@ -37,6 +41,31 @@ interface FitcratApi {
 
     @GET("activities/mine")
     suspend fun myActivities(@Query("limit") limit: Int = 20): retrofit2.Response<Envelope<List<ActivityDto>>>
+
+    // ---- nutrição ----
+    @GET("nutrition/meals/daily")
+    suspend fun dailyMeals(@Query("date") date: String): retrofit2.Response<DailyMealsResponse>
+
+    @POST("nutrition/meals")
+    suspend fun logMeal(@Body body: LogMealRequest): retrofit2.Response<Envelope<JsonElement>>
+
+    @DELETE("nutrition/meals/items/{id}")
+    suspend fun deleteMealItem(@Path("id") id: String): retrofit2.Response<Envelope<JsonElement>>
+
+    @GET("nutrition/goals")
+    suspend fun goals(): retrofit2.Response<Envelope<GoalsDto>>
+
+    @PUT("nutrition/goals")
+    suspend fun saveGoals(@Body body: GoalsRequest): retrofit2.Response<Envelope<GoalsDto>>
+
+    @PUT("nutrition/water")
+    suspend fun saveWater(@Body body: WaterRequest): retrofit2.Response<Envelope<JsonElement>>
+
+    @GET("nutrition/foods/search")
+    suspend fun searchFoods(@Query("q") q: String, @Query("limit") limit: Int = 20): retrofit2.Response<Envelope<List<FoodDto>>>
+
+    @GET("nutrition/foods/popular")
+    suspend fun popularFoods(@Query("limit") limit: Int = 12): retrofit2.Response<Envelope<List<FoodDto>>>
 }
 
 class ApiClient(private val tokens: TokenStore, val json: Json) {

@@ -247,6 +247,27 @@ router.get('/meals/daily', requireAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+// DELETE /nutrition/meals/items/:id — apaga um item da refeição (só do dono) e a refeição se ficar vazia
+router.delete('/meals/items/:id', requireAuth, async (req, res, next) => {
+    try {
+        const del = await query(
+            `DELETE FROM meal_items mi
+             USING meals m
+             WHERE mi.id = $1 AND mi.meal_id = m.id AND m.user_id = $2
+             RETURNING mi.meal_id`,
+            [req.params.id, req.user.id]
+        );
+        if (del.rows.length === 0) return res.status(404).json({ error: 'Item not found' });
+
+        await query(
+            `DELETE FROM meals m
+             WHERE m.id = $1 AND m.user_id = $2
+               AND NOT EXISTS (SELECT 1 FROM meal_items mi WHERE mi.meal_id = m.id)`,
+            [del.rows[0].meal_id, req.user.id]
+        );
+        res.json({ error: null });
+    } catch (err) { next(err); }
+});
 // GET /nutrition/meals/range?start=&end=
 router.get('/meals/range', requireAuth, async (req, res, next) => {
     try {

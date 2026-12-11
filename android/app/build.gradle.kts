@@ -13,6 +13,8 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "https://fitcrat-api.appbr.pro/api/v1/"
+// Chave do Google Maps: só em android/local.properties (maps.apiKey=...), nunca no código nem no git.
+val mapsApiKey: String = localProps.getProperty("maps.apiKey") ?: ""
 
 android {
     namespace = "com.fitcrat.app"
@@ -25,6 +27,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("boolean", "MAPS_ENABLED", mapsApiKey.isNotBlank().toString())
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
     buildTypes {
@@ -64,6 +68,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    implementation("com.google.maps.android:maps-compose:6.2.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 

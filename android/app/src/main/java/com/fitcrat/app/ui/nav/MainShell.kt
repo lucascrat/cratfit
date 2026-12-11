@@ -32,6 +32,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.fitcrat.app.data.User
+import com.fitcrat.app.ui.nutrition.NutritionScreen
 import com.fitcrat.app.ui.run.RunScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector, val soon: String) {
@@ -70,10 +71,11 @@ fun MainShell(user: User, onLogout: () -> Unit) {
         },
     ) { padding ->
         NavHost(nav, startDestination = Tab.Home.route, modifier = Modifier.padding(padding)) {
-            Tab.entries.filter { it != Tab.Profile && it != Tab.Run }.forEach { tab ->
+            Tab.entries.filter { it != Tab.Profile && it != Tab.Run && it != Tab.Nutrition }.forEach { tab ->
                 composable(tab.route) { ComingSoon(tab.label, tab.soon) }
             }
             composable(Tab.Run.route) { RunScreen() }
+            composable(Tab.Nutrition.route) { NutritionScreen() }
             composable(Tab.Profile.route) { ProfileScreen(user, onLogout) }
         }
     }

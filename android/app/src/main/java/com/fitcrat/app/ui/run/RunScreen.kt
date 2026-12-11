@@ -206,7 +206,7 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
         GpsLabel(s.gpsAccuracyM)
         Spacer(Modifier.height(12.dp))
 
-        RouteCanvas(s.route)
+        RouteView(s.route, follow = true)
 
         if (s.splits.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
@@ -280,7 +280,7 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
             Stat("Kcal", s.calories.toString())
             Stat("Subida", "%.0f m".format(s.elevationGainM))
         }
-        RouteCanvas(s.route)
+        RouteView(s.route, follow = false)
 
         OutlinedTextField(
             value = title, onValueChange = { title = it.take(200) },
