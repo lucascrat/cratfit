@@ -66,6 +66,12 @@ interface FitcratApi {
 
     @GET("nutrition/foods/popular")
     suspend fun popularFoods(@Query("limit") limit: Int = 12): retrofit2.Response<Envelope<List<FoodDto>>>
+
+    @POST("nutrition/analyze/text")
+    suspend fun analyzeText(@Body body: AnalyzeTextRequest): retrofit2.Response<Envelope<AnalysisDto>>
+
+    @POST("nutrition/analyze/image")
+    suspend fun analyzeImage(@Body body: AnalyzeImageRequest): retrofit2.Response<Envelope<AnalysisDto>>
 }
 
 class ApiClient(private val tokens: TokenStore, val json: Json) {
@@ -147,7 +153,7 @@ class ApiClient(private val tokens: TokenStore, val json: Json) {
             }
         }
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(75, TimeUnit.SECONDS) // análise por IA (foto) pode levar dezenas de segundos
         .build()
 
     val api: FitcratApi = Retrofit.Builder()

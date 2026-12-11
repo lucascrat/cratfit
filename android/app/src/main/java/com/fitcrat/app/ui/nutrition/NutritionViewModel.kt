@@ -1,19 +1,25 @@
 package com.fitcrat.app.ui.nutrition
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.fitcrat.app.FitCratApp
+import com.fitcrat.app.data.AnalysisDto
+import com.fitcrat.app.data.AnalysisItem
 import com.fitcrat.app.data.FoodDto
 import com.fitcrat.app.data.GoalsRequest
 import com.fitcrat.app.data.MealDto
 import com.fitcrat.app.data.MealItemRequest
 import com.fitcrat.app.data.NutritionRepository
 import com.fitcrat.app.nutrition.Goals
+import com.fitcrat.app.nutrition.ImageEncoder
 import com.fitcrat.app.nutrition.NutritionMath
 import com.fitcrat.app.nutrition.Totals
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -29,6 +35,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -46,7 +53,10 @@ data class NutritionUi(
 }
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class NutritionViewModel(private val repo: NutritionRepository) : ViewModel() {
+class NutritionViewModel(
+    private val appContext: Context,
+    private val repo: NutritionRepository,
+) : ViewModel() {
 
     private val _ui = MutableStateFlow(NutritionUi())
     val ui: StateFlow<NutritionUi> = _ui.asStateFlow()
@@ -145,6 +155,46 @@ class NutritionViewModel(private val repo: NutritionRepository) : ViewModel() {
         }
     }
 
+    // ---- análise por IA (texto ou foto) ----
+    data class AiUi(val loading: Boolean = false, val result: AnalysisDto? = null, val error: String? = null)
+
+    private val _ai = MutableStateFlow(AiUi())
+    val ai: StateFlow<AiUi> = _ai.asStateFlow()
+    fun clearAi() { _ai.value = AiUi() }
+
+    fun analyzeText(description: String) {
+        if (_ai.value.loading) return
+        viewModelScope.launch {
+            _ai.value = AiUi(loading = true)
+            repo.analyzeText(description.trim())
+                .onSuccess { _ai.value = AiUi(result = it) }
+                .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise") }
+        }
+    }
+
+    fun analyzePhoto(uri: Uri) {
+        if (_ai.value.loading) return
+        viewModelScope.launch {
+            _ai.value = AiUi(loading = true)
+            val b64 = withContext(Dispatchers.IO) { ImageEncoder.toBase64Jpeg(appContext, uri) }
+            if (b64 == null) {
+                _ai.value = AiUi(error = "Não foi possível ler a foto.")
+                return@launch
+            }
+            repo.analyzeImage(b64)
+                .onSuccess { _ai.value = AiUi(result = it) }
+                .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise") }
+        }
+    }
+
+    fun addAnalysis(mealName: String, items: List<AnalysisItem>, onDone: () -> Unit) {
+        if (items.isEmpty()) return
+        val requests = items.map {
+            MealItemRequest(it.name, it.calories, it.protein, it.carbs, it.fats, it.portion, it.fiber.takeIf { f -> f > 0 })
+        }
+        log(mealName, requests) { clearAi(); onDone() }
+    }
+
     // ---- adicionar / remover ----
     fun addFood(mealName: String, food: FoodDto, portions: Double, onDone: () -> Unit) {
         fun scaled(v: Double?) = Math.round((v ?: 0.0) * portions * 10) / 10.0
@@ -159,20 +209,20 @@ class NutritionViewModel(private val repo: NutritionRepository) : ViewModel() {
             fiber = food.fiber_g?.let { scaled(it) },
             food_id = food.id,
         )
-        log(mealName, item, onDone)
+        log(mealName, listOf(item), onDone)
     }
 
     fun addManual(mealName: String, name: String, kcal: Int, protein: Double, carbs: Double, fats: Double, onDone: () -> Unit) {
-        log(mealName, MealItemRequest(name.trim(), kcal, protein, carbs, fats, portion = "1 porção"), onDone)
+        log(mealName, listOf(MealItemRequest(name.trim(), kcal, protein, carbs, fats, portion = "1 porção")), onDone)
     }
 
-    private fun log(mealName: String, item: MealItemRequest, onDone: () -> Unit) {
+    private fun log(mealName: String, items: List<MealItemRequest>, onDone: () -> Unit) {
         if (_saving.value) return
         val day = _ui.value.date
         viewModelScope.launch {
             _saving.value = true
-            repo.logMeal(mealName, listOf(item), day)
-                .onSuccess { _message.value = "${item.name} adicionado em $mealName"; onDone(); load() }
+            repo.logMeal(mealName, items, day)
+                .onSuccess { _message.value = if (items.size == 1) "${items[0].name} adicionado em $mealName" else "${items.size} itens adicionados em $mealName"; onDone(); load() }
                 .onFailure { _message.value = "Não foi possível adicionar: ${it.message}" }
             _saving.value = false
         }
@@ -202,7 +252,7 @@ class NutritionViewModel(private val repo: NutritionRepository) : ViewModel() {
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                NutritionViewModel(app.container.nutrition)
+                NutritionViewModel(app.applicationContext, app.container.nutrition)
             }
         }
     }

@@ -37,4 +37,10 @@ class NutritionRepository(private val client: ApiClient) {
     suspend fun search(q: String): Result<List<FoodDto>> = api { client.api.searchFoods(q) }.map { it.data.orEmpty() }
 
     suspend fun popular(): Result<List<FoodDto>> = api { client.api.popularFoods() }.map { it.data.orEmpty() }
+
+    suspend fun analyzeText(description: String): Result<AnalysisDto> =
+        api { client.api.analyzeText(AnalyzeTextRequest(description)) }.mapCatching { it.data ?: error("Resposta vazia da IA") }
+
+    suspend fun analyzeImage(base64Jpeg: String): Result<AnalysisDto> =
+        api { client.api.analyzeImage(AnalyzeImageRequest(base64Jpeg, "image/jpeg")) }.mapCatching { it.data ?: error("Resposta vazia da IA") }
 }

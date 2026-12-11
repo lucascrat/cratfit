@@ -87,3 +87,28 @@ data class GoalsRequest(
 
 @Serializable
 data class WaterRequest(val amount_ml: Int, val date: String)
+
+// ---- análise por IA (POST /nutrition/analyze/text e /analyze/image) ----
+
+@Serializable
+data class AnalyzeTextRequest(val description: String)
+
+@Serializable
+data class AnalyzeImageRequest(val imageBase64: String, val mimeType: String)
+
+@Serializable
+data class AnalysisItem(
+    val name: String = "Alimento",
+    val portion: String = "1 porção",
+    val calories: Int = 0,
+    val protein: Double = 0.0,
+    val carbs: Double = 0.0,
+    val fats: Double = 0.0,
+    val fiber: Double = 0.0,
+)
+
+@Serializable
+data class AnalysisDto(
+    val items: List<AnalysisItem> = emptyList(),
+    val analysis_comment: String? = null,
+)

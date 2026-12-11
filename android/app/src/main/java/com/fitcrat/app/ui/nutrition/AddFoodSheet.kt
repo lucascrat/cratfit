@@ -60,7 +60,7 @@ private val CATEGORY_LABELS = mapOf(
 fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var meal by rememberSaveable { mutableStateOf(initialMeal) }
-    var manual by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf("search") } // search | manual | ai
     var query by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf<FoodDto?>(null) }
     var portions by remember { mutableStateOf(1.0) }
@@ -96,10 +96,13 @@ fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> U
                 )
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !manual, onClick = { manual = false }, label = { Text("Buscar") })
-                    FilterChip(selected = manual, onClick = { manual = true }, label = { Text("Manual") })
+                    FilterChip(selected = mode == "search", onClick = { mode = "search" }, label = { Text("Buscar") })
+                    FilterChip(selected = mode == "ai", onClick = { mode = "ai" }, label = { Text("IA") })
+                    FilterChip(selected = mode == "manual", onClick = { mode = "manual" }, label = { Text("Manual") })
                 }
-                if (manual) {
+                if (mode == "ai") {
+                    AiPane(vm, meal, saving, ::close)
+                } else if (mode == "manual") {
                     ManualForm(meal, saving, vm, ::close)
                 } else {
                     OutlinedTextField(

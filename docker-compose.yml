@@ -24,6 +24,8 @@ services:
       - R2_API_TOKEN=${R2_API_TOKEN:-}
       - R2_PUBLIC_URL=${R2_PUBLIC_URL:-}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-flash}
       - GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY:-}
     restart: unless-stopped
 
