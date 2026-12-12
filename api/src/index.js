@@ -14,6 +14,9 @@ const { initSentry, sentryErrorMiddleware } = require('./lib/sentry');
 initSentry();
 
 const app = express();
+// Behind Coolify's reverse proxy (one hop): trust X-Forwarded-For so
+// req.ip and the rate limiters see each client's real IP.
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // Parse CORS origins — fallback to '*' if env is missing or empty
