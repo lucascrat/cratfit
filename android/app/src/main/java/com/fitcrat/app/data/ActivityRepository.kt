@@ -82,4 +82,16 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
+
+    /** Histórico enxuto de um tipo (corrida, caminhada, ciclismo) para a tela de Progresso. */
+    suspend fun stats(type: String): Result<List<com.fitcrat.app.run.StatActivity>> = try {
+        val resp = client.api.activityStats(type)
+        val list = resp.body()?.data
+        if (resp.isSuccessful && list != null) Result.success(list.mapNotNull { it.toStat() })
+        else Result.failure(Exception(client.errorMessage(resp)))
+    } catch (_: IOException) {
+        Result.failure(Exception("Sem conexão"))
+    } catch (e: Exception) {
+        Result.failure(Exception(e.message ?: "Erro inesperado"))
+    }
 }

@@ -2,12 +2,20 @@ package com.fitcrat.app.run
 
 import kotlinx.serialization.Serializable
 
-/** Distâncias dos "melhores esforços" (como no Strava). */
-enum class Effort(val meters: Double, val label: String) {
-    K1(1000.0, "1 km"),
-    K5(5000.0, "5 km"),
-    K10(10_000.0, "10 km"),
-    Half(21_097.5, "Meia maratona"),
+/** Distâncias dos "melhores esforços" (como no Strava). Os nomes são as chaves usadas na API (best_efforts). */
+enum class Effort(val meters: Double, val label: String, val short: String) {
+    M400(400.0, "400 m", "400 m"),
+    K1(1000.0, "1 km", "1 km"),
+    Mile(1609.344, "1 milha", "milha"),
+    K5(5000.0, "5 km", "5 km"),
+    K10(10_000.0, "10 km", "10 km"),
+    Half(21_097.5, "Meia maratona", "meia"),
+    Marathon(42_195.0, "Maratona", "maratona"),
+    ;
+
+    companion object {
+        fun byKey(key: String): Effort? = entries.firstOrNull { it.name == key }
+    }
 }
 
 /** Recordes de um tipo de atividade (corrida, caminhada, ciclismo). Tempos em segundos. */

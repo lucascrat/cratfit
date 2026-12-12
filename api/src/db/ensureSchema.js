@@ -6,7 +6,7 @@ const { pool } = require('../config/database');
  * Aplica, ao iniciar, as migrações idempotentes (que só usam IF NOT EXISTS).
  * Falhas não derrubam a API: só ficam registradas no log.
  */
-const IDEMPOTENT = ['005_user_follows.sql', '006_media_urls.sql'];
+const IDEMPOTENT = ['005_user_follows.sql', '006_media_urls.sql', '007_best_efforts.sql'];
 
 async function ensureSchema() {
     for (const file of IDEMPOTENT) {
@@ -20,6 +20,12 @@ async function ensureSchema() {
         } finally {
             client.release();
         }
+    }
+    // melhores esforços das atividades antigas (depende da 007)
+    try {
+        await require('../services/bestEfforts').backfillBestEfforts();
+    } catch (err) {
+        console.error('[efforts] falhou:', err.message);
     }
 }
 

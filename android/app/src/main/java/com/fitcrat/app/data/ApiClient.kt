@@ -45,6 +45,9 @@ interface FitcratApi {
     @GET("activities/mine")
     suspend fun myActivities(@Query("limit") limit: Int = 20): retrofit2.Response<Envelope<List<ActivityDto>>>
 
+    @GET("activities/stats")
+    suspend fun activityStats(@Query("type") type: String): retrofit2.Response<Envelope<List<StatsActivityDto>>>
+
     // ---- nutrição ----
     @GET("nutrition/meals/daily")
     suspend fun dailyMeals(@Query("date") date: String): retrofit2.Response<DailyMealsResponse>

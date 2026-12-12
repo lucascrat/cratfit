@@ -142,7 +142,23 @@ class RunViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
 
-    fun selectType(type: String) { _type.value = type }
+    /** Histórico enxuto do tipo escolhido, para o cartão "Seu progresso". */
+    private val _stats = MutableStateFlow<List<com.fitcrat.app.run.StatActivity>>(emptyList())
+    val stats = _stats.asStateFlow()
+
+    private fun loadStats() {
+        val type = _type.value
+        viewModelScope.launch {
+            repo.stats(type).onSuccess { if (_type.value == type) _stats.value = it }
+        }
+    }
+
+    fun selectType(type: String) {
+        if (type == _type.value) return
+        _type.value = type
+        _stats.value = emptyList()
+        loadStats()
+    }
     fun showMessage(text: String) { _message.value = text }
     fun clearMessage() { _message.value = null }
 
@@ -186,6 +202,7 @@ class RunViewModel(
                     com.fitcrat.app.run.ActivitySummary(it.type, it.distanceKm * 1000, it.duration_seconds.toLong(), 0.0)
                 })
             }
+            loadStats()
             _loading.value = false
         }
     }
@@ -211,7 +228,9 @@ class RunViewModel(
         // No máximo ~500 pontos na rota enviada (o app web também simplificava).
         val step = ceil(s.route.size / 500.0).toInt().coerceAtLeast(1)
         val points = s.route.filterIndexed { i, _ -> i % step == 0 || i == s.route.lastIndex }
-            .map { RoutePointDto(it.lat, it.lng, it.timestamp, it.speed, it.altitude) }
+            .map { RoutePointDto(it.lat, it.lng, it.timestamp, it.speed, it.altitude, it.elapsedMs) }
+        // melhores esforços pela rota completa (antes da simplificação), sem contar pausas
+        val efforts = com.fitcrat.app.run.RecordsMath.summarize(s).efforts.mapKeys { it.key.name }
         return CreateActivityRequest(
             title = title.trim().ifEmpty { defaultTitle(s.type) },
             type = s.type,
@@ -224,6 +243,7 @@ class RunViewModel(
             is_public = isPublic,
             effort_level = effort,
             notes = notes.trim().ifEmpty { null },
+            best_efforts = efforts.takeIf { s.type != "cycling" },
         )
     }
 

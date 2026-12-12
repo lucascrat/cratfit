@@ -122,7 +122,10 @@ fun MainShell(user: User, onLogout: () -> Unit) {
             }
             composable("fasting") { FastingScreen(onBack = { nav.popBackStack() }) }
             composable("personal") { PersonalScreen(onBack = { nav.popBackStack() }) }
-            composable(Tab.Run.route) { RunScreen() }
+            composable(Tab.Run.route) { RunScreen(onOpenProgress = { nav.navigate("progress/$it") }) }
+            composable("progress/{type}") { entry ->
+                com.fitcrat.app.ui.progress.ProgressScreen(entry.arguments?.getString("type") ?: "running", onBack = { nav.popBackStack() })
+            }
             composable(Tab.Nutrition.route) { NutritionScreen() }
             composable(Tab.Gym.route) { GymScreen() }
             composable(Tab.Profile.route) { ProfileScreen(user, onLogout, onOpenPublic = { nav.navigate("user/${user.id}") }) }

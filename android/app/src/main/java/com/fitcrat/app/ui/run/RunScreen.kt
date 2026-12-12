@@ -131,7 +131,7 @@ private val Warn = Color(0xFFF59E0B)
 private val Stop = Color(0xFFDC2626)
 
 @Composable
-fun RunScreen(vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
+fun RunScreen(onOpenProgress: (String) -> Unit = {}, vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -160,7 +160,7 @@ fun RunScreen(vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
             label = "run-phase",
         ) { target ->
             when (target) {
-                0 -> IdleContent(vm)
+                0 -> IdleContent(vm, onOpenProgress)
                 1 -> ActiveContent(state, vm)
                 else -> ReviewContent(state, vm)
             }
@@ -182,8 +182,9 @@ private fun typeIcon(type: String): ImageVector = when (type) {
 // ================================================================ início: esporte, ajustes, recordes, histórico
 
 @Composable
-private fun IdleContent(vm: RunViewModel) {
+private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit) {
     val type by vm.selectedType.collectAsStateWithLifecycle()
+    val stats by vm.stats.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val pending by vm.pendingCount.collectAsStateWithLifecycle()
@@ -265,6 +266,8 @@ private fun IdleContent(vm: RunViewModel) {
                 )
             }
         }
+
+        item { com.fitcrat.app.ui.progress.ProgressEntryCard(stats, type) { onOpenProgress(type) } }
 
         item { RecordsSection(type, records[type]) }
 

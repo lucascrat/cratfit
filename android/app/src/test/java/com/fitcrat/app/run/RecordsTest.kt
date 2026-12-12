@@ -53,6 +53,6 @@ class RecordsTest {
 
     @Test fun `ciclismo nao tem esforcos de corrida`() {
         assertTrue(RecordsMath.effortsFor("cycling").isEmpty())
-        assertEquals(4, RecordsMath.effortsFor("running").size)
+        assertEquals(Effort.entries.size, RecordsMath.effortsFor("running").size)
     }
 }

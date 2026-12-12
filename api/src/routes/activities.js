@@ -4,6 +4,7 @@ const { requireAuth, optionalAuth } = require('../middleware/auth');
 
 const router = Router();
 const { FEED_COLS } = require('./users');
+const { TYPES_WITH_EFFORTS, sanitizeEfforts, computeEfforts } = require('../services/bestEfforts');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,15 +20,21 @@ async function visibleActivity(id, userId) {
 router.post('/', requireAuth, async (req, res, next) => {
     try {
         const { title, type, distance_km, duration_seconds, pace, calories, elevation_gain_m,
-            route_data, map_image_url, is_public, description, effort_level, notes } = req.body;
+            route_data, map_image_url, is_public, description, effort_level, notes, best_efforts } = req.body;
+
+        // Melhores esforços: os do app (usam o tempo em movimento) ou calculados aqui pela rota.
+        let efforts = {};
+        if (TYPES_WITH_EFFORTS.includes(type)) {
+            efforts = sanitizeEfforts(best_efforts) ?? computeEfforts(route_data);
+        }
 
         const result = await query(
             `INSERT INTO activities (user_id, title, type, distance_km, duration_seconds, pace, calories,
-             elevation_gain_m, route_data, map_image_url, is_public, description, effort_level, notes)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+             elevation_gain_m, route_data, map_image_url, is_public, description, effort_level, notes, best_efforts)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
             [req.user.id, title, type, distance_km, duration_seconds, pace, calories,
              elevation_gain_m, route_data ? JSON.stringify(route_data) : null,
-             map_image_url, is_public ?? true, description, effort_level, notes]
+             map_image_url, is_public ?? true, description, effort_level, notes, JSON.stringify(efforts)]
         );
 
         res.status(201).json({ data: result.rows[0], error: null });
@@ -41,6 +48,22 @@ router.get('/mine', requireAuth, async (req, res, next) => {
         const result = await query(
             'SELECT * FROM activities WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2',
             [req.user.id, limit]
+        );
+        res.json({ data: result.rows, error: null });
+    } catch (err) { next(err); }
+});
+
+// GET /activities/stats?type=running — histórico enxuto (sem a rota) para a tela de Progresso:
+// semanas, sequência, meta, previsões e ranking das melhores marcas são calculados no app.
+router.get('/stats', requireAuth, async (req, res, next) => {
+    try {
+        const type = ['running', 'walking', 'cycling'].includes(req.query.type) ? req.query.type : 'running';
+        const result = await query(
+            `SELECT id, title, type, distance_km, duration_seconds, elevation_gain_m, created_at,
+                    COALESCE(best_efforts, '{}'::jsonb) AS best_efforts
+             FROM activities WHERE user_id = $1 AND type = $2
+             ORDER BY created_at DESC LIMIT 2000`,
+            [req.user.id, type]
         );
         res.json({ data: result.rows, error: null });
     } catch (err) { next(err); }

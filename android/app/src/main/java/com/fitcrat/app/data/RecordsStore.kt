@@ -31,6 +31,10 @@ class RecordsStore(context: Context, private val json: Json) {
         get() = prefs.getBoolean("voice_cues", true)
         set(v) = prefs.edit().putBoolean("voice_cues", v).apply()
 
+    /** Meta semanal: quantas atividades por semana (1 a 7), por tipo. */
+    fun weeklyGoal(type: String): Int = prefs.getInt("weekly_goal_$type", 3).coerceIn(1, 7)
+    fun setWeeklyGoal(type: String, v: Int) = prefs.edit().putInt("weekly_goal_$type", v.coerceIn(1, 7)).apply()
+
     /** Distância das parciais escolhida pelo usuário (50 m a 1 km). */
     var splitDistanceM: Int
         get() = com.fitcrat.app.run.RunMath.clampSplit(prefs.getInt("split_m", 1000))
