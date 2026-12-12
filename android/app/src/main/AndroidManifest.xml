@@ -53,6 +53,10 @@
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="${MAPS_API_KEY}" />
+        <!-- AdMob: id do app (android/local.properties admob.appId; sem ele, id de teste do Google) -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${ADMOB_APP_ID}" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

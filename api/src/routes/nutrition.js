@@ -2,6 +2,7 @@ const { Router } = require('express');
 const { query } = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
 const rateLimit = require('express-rate-limit');
+const { chargeCoin } = require('../services/wallet');
 
 const router = Router();
 
@@ -147,6 +148,7 @@ router.post('/analyze/text', requireAuth, aiLimiter, async (req, res, next) => {
         if (typeof description !== 'string' || !description.trim()) return res.status(400).json({ error: 'description is required' });
         if (description.length > 500) return res.status(400).json({ error: 'description too long (max 500)' });
 
+        if (!(await chargeCoin(req, res, 'food_text'))) return;
         const prompt = `${NUTRITION_SYSTEM}\n\nAnalise esta refeição: "${description}"\nRetorne SOMENTE JSON neste formato:\n${JSON_SCHEMA}`;
         const text = await callAI(prompt);
         const result = parseGeminiJson(text);
@@ -168,6 +170,7 @@ router.post('/analyze/image', requireAuth, aiLimiter, async (req, res, next) => 
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) return res.status(400).json({ error: 'Unsupported image type' });
         if (typeof imageBase64 !== 'string' || imageBase64.length > 7_000_000) return res.status(413).json({ error: 'Image too large' });
 
+        if (!(await chargeCoin(req, res, 'food_photo'))) return;
         const prompt = `${NUTRITION_SYSTEM}\n\nAnalise esta foto de refeição. Identifique TODOS os alimentos visíveis, estime porções e calcule macronutrientes.\nRetorne SOMENTE JSON neste formato:\n${JSON_SCHEMA}`;
         const text = await callAI(prompt, { base64: imageBase64, mimeType });
         const result = parseGeminiJson(text);

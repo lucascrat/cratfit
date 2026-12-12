@@ -39,6 +39,10 @@ class AppContainer(context: Context) {
     val voice = com.fitcrat.app.voice.VoiceService(context)
     /** Pedido da Home para abrir a câmera do prato na Nutrição. */
     val openSnap = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Freemium: moedas, vídeo premiado e assinatura Premium. */
+    val monetization = com.fitcrat.app.monetization.Monetization(
+        context, com.fitcrat.app.data.WalletRepository(apiClient),
+    ) { auth.user.value?.id }.also { apiClient.walletSignals = it }
 }
 
 class FitCratApp : Application() {

@@ -190,6 +190,23 @@ interface FitcratApi {
 
     @POST("nutrition/analyze/image")
     suspend fun analyzeImage(@Body body: AnalyzeImageRequest): retrofit2.Response<Envelope<AnalysisDto>>
+
+    // ---- freemium: moedas e assinatura ----
+    @GET("wallet")
+    suspend fun wallet(): retrofit2.Response<Envelope<WalletDto>>
+
+    @POST("wallet/reward/claim")
+    suspend fun claimReward(@Body body: RewardClaimRequest): retrofit2.Response<Envelope<WalletDto>>
+
+    @POST("wallet/subscription/verify")
+    suspend fun verifySubscription(@Body body: VerifySubscriptionRequest): retrofit2.Response<Envelope<WalletDto>>
+}
+
+/** Recebe o saldo que a API manda nos cabeçalhos X-Coins / X-Premium e o aviso de "sem moedas" (402). */
+interface WalletSignals {
+    fun onWalletHeaders(coins: Int, premium: Boolean)
+    fun onNoCoins()
+    fun onAiFailed()
 }
 
 class ApiClient(private val tokens: TokenStore, val json: Json) {
@@ -259,8 +276,26 @@ class ApiClient(private val tokens: TokenStore, val json: Json) {
         }
     }
 
+    /** Quem acompanha as moedas (Monetization); ligado depois de criado. */
+    @Volatile var walletSignals: WalletSignals? = null
+
+    private val walletInterceptor = Interceptor { chain ->
+        val resp = chain.proceed(chain.request())
+        val signals = walletSignals
+        if (signals != null) {
+            val coins = resp.header("X-Coins")?.toIntOrNull()
+            if (coins != null) signals.onWalletHeaders(coins, resp.header("X-Premium") == "1")
+            val path = chain.request().url.encodedPath
+            val ai = path.contains("/analyze/") || path.contains("/personal/chat") || path.endsWith("/analysis")
+            if (resp.code == 402) signals.onNoCoins()
+            else if (ai && resp.code >= 400) signals.onAiFailed() // a moeda foi devolvida: atualiza o saldo
+        }
+        resp
+    }
+
     private val okHttp = OkHttpClient.Builder()
         .addInterceptor(authInterceptor)
+        .addInterceptor(walletInterceptor)
         .authenticator(authenticator)
         .apply {
             if (BuildConfig.DEBUG) {

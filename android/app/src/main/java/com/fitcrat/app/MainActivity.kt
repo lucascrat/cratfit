@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
+        // anúncios (plano grátis): consentimento e início do SDK do AdMob
+        com.fitcrat.app.monetization.RewardedAds.init(this)
         setContent {
             FitCratTheme {
                 val authVm: AuthViewModel = viewModel(factory = AuthViewModel.Factory)

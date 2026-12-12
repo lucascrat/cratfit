@@ -105,6 +105,7 @@ app.use('/api/v1/upload', apiLimiter, require('./routes/upload'));
 const mediaLimiter = rateLimit({ windowMs: 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false });
 app.use('/api/v1/media', mediaLimiter, require('./routes/media'));
 app.use('/api/v1/admin', apiLimiter, require('./routes/admin'));
+app.use('/api/v1/wallet', apiLimiter, require('./routes/wallet'));
 
 // Sentry deve capturar antes do errorHandler customizado
 app.use(sentryErrorMiddleware());

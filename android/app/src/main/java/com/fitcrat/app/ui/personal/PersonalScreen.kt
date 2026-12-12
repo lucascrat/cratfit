@@ -60,6 +60,7 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
     val ui by vm.ui.collectAsStateWithLifecycle()
     var input by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
+    val mon = com.fitcrat.app.ui.monetization.rememberMonetization()
 
     // rola até a última mensagem (ou o indicador "digitando")
     val count = ui.messages.size + 1 + if (ui.sending || ui.error != null) 1 else 0
@@ -72,6 +73,7 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
                 Text("Personal IA", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 Text("Online 24h", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
+            com.fitcrat.app.ui.monetization.CoinChip()
             IconButton(onClick = vm::clear, enabled = ui.messages.isNotEmpty() && !ui.sending) { Icon(Icons.Filled.Delete, "Limpar conversa") }
         }
 
@@ -81,7 +83,7 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
             if (ui.messages.isEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ChatText.QUICK.forEach { q -> AssistChip(onClick = { vm.send(q) }, label = { Text(q) }) }
+                        ChatText.QUICK.forEach { q -> AssistChip(onClick = { mon.requireCoin("o Personal IA") { vm.send(q) } }, label = { Text(q) }) }
                     }
                 }
             }
@@ -95,7 +97,7 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
                 item {
                     Column {
                         Text(err, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = vm::retry) { Text("Tentar de novo") }
+                        TextButton(onClick = { mon.requireCoin("o Personal IA") { vm.retry() } }) { Text("Tentar de novo") }
                     }
                 }
             }
@@ -107,7 +109,7 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
                 placeholder = { Text("Pergunte ao seu personal…") }, maxLines = 4,
             )
             IconButton(
-                onClick = { vm.send(input); input = "" },
+                onClick = { val text = input; mon.requireCoin("o Personal IA") { vm.send(text); input = "" } },
                 enabled = input.isNotBlank() && !ui.sending,
             ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar", tint = MaterialTheme.colorScheme.primary) }
         }

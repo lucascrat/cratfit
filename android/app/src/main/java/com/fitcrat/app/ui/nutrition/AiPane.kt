@@ -89,13 +89,17 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
         if (uri != null) vm.analyzePhoto(uri)
     }
 
-    fun takePhoto() {
+    val mon = com.fitcrat.app.ui.monetization.rememberMonetization()
+
+    fun openCamera() {
         val dir = File(context.cacheDir, "images").apply { mkdirs() }
         val file = File(dir, "refeicao_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         photoUri = uri.toString()
         camera.launch(uri)
     }
+    // plano grátis: cada análise custa 1 moeda; sem moedas, vídeo premiado antes de abrir a câmera
+    fun takePhoto() = mon.requireCoin("a foto do prato") { openCamera() }
 
     // vindo do botão "Fotografar prato" da Home: abre a câmera direto
     LaunchedEffect(autoCamera) {
@@ -114,6 +118,10 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
             return@Column
         }
 
+        // saldo de moedas do plano grátis (ou selo Premium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            com.fitcrat.app.ui.monetization.CoinChip()
+        }
         // mascote com balão de fala
         Row(verticalAlignment = Alignment.CenterVertically) {
             AiMascot(size = 92.dp, mood = MascotMood.Waving)
@@ -145,7 +153,7 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
             }
         }
         OutlinedButton(
-            onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onClick = { mon.requireCoin("a foto do prato") { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Icon(Icons.Filled.PhotoLibrary, null, Modifier.size(20.dp))
@@ -162,7 +170,7 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
             modifier = Modifier.fillMaxWidth(),
         )
         TextButton(
-            onClick = { vm.analyzeText(description) },
+            onClick = { mon.requireCoin("a análise da refeição") { vm.analyzeText(description) } },
             enabled = description.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Analisar descrição", fontWeight = FontWeight.Bold) }

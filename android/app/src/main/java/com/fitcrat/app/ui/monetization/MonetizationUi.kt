@@ -1,0 +1,368 @@
+package com.fitcrat.app.ui.monetization
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.RestaurantMenu
+import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fitcrat.app.BuildConfig
+import com.fitcrat.app.FitCratApp
+import com.fitcrat.app.monetization.Monetization
+import com.fitcrat.app.monetization.RewardOutcome
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import kotlinx.coroutines.launch
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+
+private val Gold = Color(0xFFF5B301)
+private val GoldDark = Color(0xFFB7791F)
+private const val FALLBACK_PRICE = "R$ 19,99"
+
+@Composable
+fun rememberMonetization(): Monetization {
+    val app = LocalContext.current.applicationContext as FitCratApp
+    return app.container.monetization
+}
+
+fun Context.findActivity(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) { if (c is Activity) return c; c = c.baseContext }
+    return null
+}
+
+/** Saldo de moedas (ou selo Premium). Toque: ganhar moedas / ver o plano. */
+@Composable
+fun CoinChip(modifier: Modifier = Modifier, dark: Boolean = false) {
+    val mon = rememberMonetization()
+    val wallet by mon.wallet.collectAsStateWithLifecycle()
+    val w = wallet ?: return
+    Surface(
+        onClick = { if (w.premium) mon.openPremium() else mon.openEarn() },
+        shape = RoundedCornerShape(50),
+        color = if (dark) Color.Black.copy(alpha = 0.35f) else Gold.copy(alpha = 0.16f),
+        contentColor = if (dark) Color.White else GoldDark,
+        modifier = modifier,
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (w.premium) {
+                Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(16.dp), tint = Gold)
+                Spacer(Modifier.width(4.dp))
+                Text("Premium", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+            } else {
+                CoinDot(16)
+                Spacer(Modifier.width(5.dp))
+                Text("${w.coins}", fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoinDot(sizeDp: Int) {
+    Box(
+        Modifier.size(sizeDp.dp).background(Brush.radialGradient(listOf(Color(0xFFFFE27A), Gold, GoldDark)), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { Text("$", color = Color(0xFF7A4B00), fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelSmall) }
+}
+
+/** Cartão do plano no Perfil. */
+@Composable
+fun PlanCard() {
+    val mon = rememberMonetization()
+    val wallet by mon.wallet.collectAsStateWithLifecycle()
+    val w = wallet
+    Card(
+        onClick = mon::openPremium,
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1F1A10), contentColor = Color.White),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(36.dp), tint = Gold)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                if (w?.premium == true) {
+                    Text("FitCrat Premium ativo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("IA ilimitada e sem anúncios" + (formatDate(w.premium_until)?.let { " • renova em $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                } else {
+                    Text("Plano grátis • ${w?.coins ?: "–"} moedas", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text("Seja Premium: IA ilimitada e sem anúncios por $FALLBACK_PRICE/mês", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                }
+            }
+            Text("›", style = MaterialTheme.typography.headlineMedium, color = Gold)
+        }
+    }
+}
+
+/** Diálogos do freemium (convite do vídeo e tela do Premium). Fica uma vez no MainShell. */
+@Composable
+fun MonetizationHost() {
+    val mon = rememberMonetization()
+    val prompt by mon.prompt.collectAsStateWithLifecycle()
+    val premiumOpen by mon.premiumOpen.collectAsStateWithLifecycle()
+    val billingMsg by mon.billing.message.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(billingMsg) {
+        billingMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); mon.billing.clearMessage() }
+    }
+    prompt?.let { CoinPromptDialog(mon, it.feature, it.outOfCoins) }
+    if (premiumOpen) PremiumDialog(mon)
+}
+
+@Composable
+private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val wallet by mon.wallet.collectAsStateWithLifecycle()
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val amount = mon.rewardAmount
+
+    Dialog(onDismissRequest = { if (!loading) mon.dismissPrompt() }) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                CoinDot(64)
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    if (outOfCoins) "Suas moedas acabaram" else "Ganhe moedas grátis",
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    buildString {
+                        if (feature != null) append("Para usar $feature, ")
+                        append(if (feature != null) "assista" else "Assista")
+                        append(" um vídeo curto e ganhe $amount moedas. Cada uso da IA custa 1 moeda.")
+                    },
+                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                wallet?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Saldo: ${it.coins} moeda${if (it.coins == 1) "" else "s"}", fontWeight = FontWeight.Bold, color = GoldDark)
+                }
+                error?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(18.dp))
+                Button(
+                    onClick = {
+                        val activity = context.findActivity() ?: return@Button
+                        loading = true; error = null
+                        scope.launch {
+                            when (val r = mon.watchRewarded(activity)) {
+                                is RewardOutcome.Earned -> {
+                                    Toast.makeText(context, "+${r.amount} moedas! Saldo: ${r.coins}", Toast.LENGTH_SHORT).show()
+                                    mon.completePrompt()
+                                }
+                                RewardOutcome.NotWatched -> error = "Assista o vídeo até o fim para ganhar as moedas."
+                                is RewardOutcome.Failed -> error = r.message
+                            }
+                            loading = false
+                        }
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF3D2A00)),
+                ) {
+                    if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color(0xFF3D2A00))
+                    else {
+                        Icon(Icons.Filled.PlayCircle, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Assistir vídeo e ganhar +$amount", fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { mon.dismissPrompt(); mon.openPremium() },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(Icons.Filled.WorkspacePremium, null, tint = GoldDark)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Premium sem anúncios • $FALLBACK_PRICE/mês")
+                }
+                TextButton(onClick = mon::dismissPrompt, enabled = !loading) { Text("Agora não") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PremiumDialog(mon: Monetization) {
+    val context = LocalContext.current
+    val wallet by mon.wallet.collectAsStateWithLifecycle()
+    val storePrice by mon.billing.price.collectAsStateWithLifecycle()
+    val busy by mon.billing.busy.collectAsStateWithLifecycle()
+    val price = storePrice ?: FALLBACK_PRICE
+    val premium = wallet?.premium == true
+
+    Dialog(onDismissRequest = mon::closePremium, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B210B), Color(0xFF0E0E10), Color(0xFF0E0E10))))) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(40.dp))
+                Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(84.dp), tint = Gold)
+                Spacer(Modifier.height(10.dp))
+                Text("FitCrat Premium", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White)
+                Text(
+                    if (premium) "Você é Premium. Obrigado por apoiar o FitCrat!" else "Treine sem limites e sem interrupções",
+                    color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(28.dp))
+                Benefit(Icons.Filled.RestaurantMenu, "Foto do prato ilimitada", "Calorias e macros de todas as refeições, sem moedas")
+                Benefit(Icons.Filled.Psychology, "Personal IA e análises do Crati", "Converse e analise treinos à vontade")
+                Benefit(Icons.Filled.Block, "Zero anúncios", "Sem vídeos premiados e sem banners")
+                Spacer(Modifier.height(28.dp))
+
+                if (premium) {
+                    formatDate(wallet?.premium_until)?.let {
+                        Text("Assinatura válida até $it", color = Gold, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val url = "https://play.google.com/store/account/subscriptions?sku=${BuildConfig.PREMIUM_PRODUCT_ID}&package=${context.packageName}"
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) { Text("Gerenciar assinatura no Google Play", color = Color.White) }
+                } else {
+                    Surface(shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.06f), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Plano mensal", color = Color.White.copy(alpha = 0.7f))
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(price, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White)
+                                Text("/mês", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { context.findActivity()?.let(mon::subscribe) },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF3D2A00)),
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color(0xFF3D2A00))
+                        else Text("Assinar por $price/mês", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+                    }
+                    TextButton(onClick = mon.billing::restore, enabled = !busy) { Text("Já assinei: restaurar compra", color = Color.White.copy(alpha = 0.8f)) }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Cobrança mensal pelo Google Play. Renova automaticamente; cancele quando quiser em Google Play › Assinaturas.",
+                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "No plano grátis: cada uso da IA custa 1 moeda; vídeo premiado dá ${mon.rewardAmount} moedas.",
+                        style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center,
+                    )
+                }
+                Spacer(Modifier.height(80.dp))
+            }
+            IconButton(onClick = mon::closePremium, modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 8.dp)) {
+                Icon(Icons.Filled.Close, "Fechar", tint = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Benefit(icon: ImageVector, title: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).background(Gold.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Gold)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(text, color = Color.White.copy(alpha = 0.65f), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Banner adaptativo do AdMob; não aparece para Premium. */
+@Composable
+fun AdBanner(modifier: Modifier = Modifier) {
+    val mon = rememberMonetization()
+    val wallet by mon.wallet.collectAsStateWithLifecycle()
+    if (wallet == null || wallet?.premium == true) return
+    BoxWithConstraints(modifier.fillMaxWidth().background(Color.White), contentAlignment = Alignment.Center) {
+        val widthDp = maxWidth.value.toInt()
+        AndroidView(
+            factory = { ctx ->
+                AdView(ctx).apply {
+                    setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
+                    adUnitId = BuildConfig.ADMOB_BANNER_ID
+                    loadAd(AdRequest.Builder().build())
+                }
+            },
+            onRelease = { it.destroy() },
+        )
+    }
+}
+
+private fun formatDate(iso: String?): String? = runCatching {
+    OffsetDateTime.parse(iso).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+}.getOrNull()

@@ -17,6 +17,12 @@ val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "https://fitcr
 val mapsApiKey: String = localProps.getProperty("maps.apiKey") ?: ""
 // Client ID do tipo Web (nao e segredo) usado como serverClientId no login com Google: android/local.properties (google.webClientId=...).
 val googleWebClientId: String = localProps.getProperty("google.webClientId") ?: ""
+// AdMob (nao sao segredos): sem valores em local.properties usa os IDs de TESTE do Google.
+val admobAppId: String = localProps.getProperty("admob.appId") ?: "ca-app-pub-3940256099942544~3347511713"
+val admobRewardedId: String = localProps.getProperty("admob.rewardedId") ?: "ca-app-pub-3940256099942544/5224354917"
+val admobBannerId: String = localProps.getProperty("admob.bannerId") ?: "ca-app-pub-3940256099942544/9214589741"
+// Assinatura do Google Play (id do produto criado no Play Console)
+val premiumProductId: String = localProps.getProperty("billing.premiumId") ?: "fitcrat_premium"
 
 android {
     namespace = "com.fitcrat.app"
@@ -33,6 +39,10 @@ android {
         buildConfigField("boolean", "MAPS_ENABLED", mapsApiKey.isNotBlank().toString())
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
+        manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
+        buildConfigField("String", "ADMOB_REWARDED_ID", "\"$admobRewardedId\"")
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
+        buildConfigField("String", "PREMIUM_PRODUCT_ID", "\"$premiumProductId\"")
     }
 
     buildTypes {
@@ -79,6 +89,9 @@ dependencies {
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

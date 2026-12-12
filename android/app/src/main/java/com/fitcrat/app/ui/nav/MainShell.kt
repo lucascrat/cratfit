@@ -65,6 +65,9 @@ fun MainShell(user: User, onLogout: () -> Unit) {
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.fitcrat.app.FitCratApp
     val run by app.container.runTracker.state.collectAsState()
     val hideBar = current == Tab.Run.route && run.phase != com.fitcrat.app.run.RunPhase.Idle
+    // freemium: saldo de moedas, loja do Google Play e vídeo premiado pré-carregado
+    androidx.compose.runtime.LaunchedEffect(user.id) { app.container.monetization.start(user.id) }
+    com.fitcrat.app.ui.monetization.MonetizationHost()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -72,6 +75,9 @@ fun MainShell(user: User, onLogout: () -> Unit) {
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         bottomBar = {
             AnimatedVisibility(!hideBar, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
+            Column {
+            // plano grátis: banner do AdMob acima das abas (some no Premium)
+            com.fitcrat.app.ui.monetization.AdBanner()
             NavigationBar(containerColor = androidx.compose.ui.graphics.Color.White, tonalElevation = 0.dp) {
                 Tab.entries.forEach { tab ->
                     NavigationBarItem(
@@ -87,6 +93,7 @@ fun MainShell(user: User, onLogout: () -> Unit) {
                         label = { Text(tab.label) },
                     )
                 }
+            }
             }
             }
         },

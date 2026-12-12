@@ -223,6 +223,7 @@ router.post('/:id/analysis', requireAuth, analysisLimiter, async (req, res, next
         const act = r.rows[0];
         if (!act) return res.status(404).json({ error: 'Activity not found' });
         if (act.ai_analysis && req.query.refresh !== '1') return res.json({ data: { analysis: act.ai_analysis }, error: null });
+        if (!(await require('../services/wallet').chargeCoin(req, res, 'activity_analysis'))) return;
         const text = await generateAnalysis(act, await achievements(act), (act.user_name || '').split(' ')[0]);
         await query('UPDATE activities SET ai_analysis = $2, ai_analysis_at = NOW() WHERE id = $1', [act.id, text]);
         res.json({ data: { analysis: text }, error: null });

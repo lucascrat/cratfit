@@ -111,6 +111,7 @@ private fun whenText(iso: String?): String = runCatching {
 @Composable
 fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) -> Unit, onOpenFeed: () -> Unit = {}) {
     val vm: ActivityDetailViewModel = viewModel(key = "activity-$id", factory = ActivityDetailViewModel.factory(id))
+    val mon = com.fitcrat.app.ui.monetization.rememberMonetization()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -155,7 +156,7 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
                 }
                 if (a.achievements.isNotEmpty()) item { AchievementsCard(a.achievements) }
                 if (a.is_mine || !a.ai_analysis.isNullOrBlank()) item {
-                    CratiCard(a.ai_analysis, a.is_mine, ui.analyzing, ui.analysisError, onAnalyze = { vm.analyze() }, onRefresh = { vm.analyze(refresh = true) })
+                    CratiCard(a.ai_analysis, a.is_mine, ui.analyzing, ui.analysisError, onAnalyze = { mon.requireCoin("a análise do Crati") { vm.analyze() } }, onRefresh = { mon.requireCoin("a análise do Crati") { vm.analyze(refresh = true) } })
                 }
                 if (a.is_mine || !a.map_image_url.isNullOrBlank() || !a.video_url.isNullOrBlank() || a.photo_urls.isNotEmpty()) item {
                     MediaCard(a, ui.uploadingPhotos, onAdd = vm::addPhotos, onRemove = vm::removePhoto)

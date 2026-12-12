@@ -2,6 +2,7 @@ const { Router } = require('express');
 const rateLimit = require('express-rate-limit');
 const { query } = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
+const { chargeCoin } = require('../services/wallet');
 
 const router = Router();
 
@@ -77,6 +78,7 @@ router.post('/personal/chat', requireAuth, chatLimiter, async (req, res, next) =
 
         const messages = cleanMessages(req.body?.messages);
         if (!messages) return res.status(400).json({ error: 'messages inválido' });
+        if (!(await chargeCoin(req, res, 'personal_chat'))) return;
 
         const [u, p] = await Promise.all([
             query('SELECT name FROM users WHERE id = $1', [req.user.id]),

@@ -78,6 +78,8 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, onOpenPublic: () -> Unit = {
                 }
             }
 
+            com.fitcrat.app.ui.monetization.PlanCard()
+
             if (ui.loading) {
                 Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
             } else {
