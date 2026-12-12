@@ -53,14 +53,17 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, onOpenPublic: () -> Unit = {
             Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Barbell, height = 150.dp) {
+            com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Barbell, height = 190.dp) {
                 Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                     com.fitcrat.app.ui.social.Avatar(user.avatar_url, user.name, 64.dp, androidx.compose.ui.Modifier.clickable(onClick = onOpenPublic), ring = true)
                     Text(
                         user.name ?: "Atleta", style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White,
                     )
-                    Text(user.email, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f))
+                    Text(
+                        user.email, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
                 }
             }
 

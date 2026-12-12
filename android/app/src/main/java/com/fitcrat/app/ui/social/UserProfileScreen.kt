@@ -148,7 +148,7 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
                                 Count(u.posts, "atividades") {}
                                 Count(u.followers, if (u.followers == 1) "seguidor" else "seguidores") { vm.openPeople(true) }
                                 Count(u.followingN, "seguindo") { vm.openPeople(false) }
-                                Count(null, "km postados", "%.0f".format(Locale.US, u.posts_km ?: 0.0)) {}
+                                Count(null, "km postados", (u.posts_km ?: 0.0).let { km -> if (km < 10) "%.1f".format(Locale("pt", "BR"), km) else "%.0f".format(Locale.US, km) }) {}
                             }
                         }
                     }

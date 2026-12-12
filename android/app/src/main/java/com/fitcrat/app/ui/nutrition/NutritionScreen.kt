@@ -93,7 +93,7 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
     Box(Modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -122,8 +122,9 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
             }
         }
 
-        // câmera flutuante: o atalho principal da tela
-        Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // câmera flutuante: o atalho principal da tela. A busca fica ao lado (e não em cima)
+        // para não cobrir os botões dos cartões da água e das refeições.
+        Row(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.SmallFloatingActionButton(
                 onClick = { addMeal = NutritionMath.mealForHour(java.time.LocalTime.now().hour); addMode = "search"; autoCamera = false; addOpen = true },
                 containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary,
