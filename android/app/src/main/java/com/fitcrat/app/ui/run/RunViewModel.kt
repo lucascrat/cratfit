@@ -149,7 +149,11 @@ class RunViewModel(
     private fun loadStats() {
         val type = _type.value
         viewModelScope.launch {
-            repo.stats(type).onSuccess { if (_type.value == type) _stats.value = it }
+            repo.stats(type).onSuccess { list ->
+                if (_type.value == type) _stats.value = list
+                // recordes do servidor (todas as atividades, de qualquer celular) entram nas melhores marcas locais
+                records.seed(list.map { com.fitcrat.app.run.ActivitySummary(type, it.distanceM, it.durationSec, it.elevationM, it.efforts) })
+            }
         }
     }
 

@@ -290,12 +290,13 @@ private fun StreakCard(weeks: Int, monthDays: Set<Int>, today: LocalDate, modifi
             Title("Sequência")
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.LocalFireDepartment, null, tint = if (weeks > 0) Flame else MaterialTheme.colorScheme.outline, modifier = Modifier.size(56.dp))
-                    Text("$weeks", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp, modifier = Modifier.padding(top = 10.dp))
+                val tint = if (weeks > 0) Flame else MaterialTheme.colorScheme.outline
+                Icon(Icons.Filled.LocalFireDepartment, null, tint = tint, modifier = Modifier.size(44.dp))
+                Spacer(Modifier.width(4.dp))
+                Column {
+                    Text("$weeks", color = tint, fontWeight = FontWeight.Black, fontSize = 28.sp, lineHeight = 28.sp)
+                    Text(if (weeks == 1) "semana" else "semanas", color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                 }
-                Spacer(Modifier.width(6.dp))
-                Text(if (weeks == 1) "semana" else "semanas", color = if (weeks > 0) Flame else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
             MonthDots(monthDays, today)
@@ -478,9 +479,15 @@ private fun GoalDialog(current: Int, type: String, onPick: (Int) -> Unit, onDism
             Column {
                 Text("Quantas atividades por semana?")
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..7).forEach { n ->
-                        FilterChip(selected = n == current, onClick = { onPick(n) }, label = { Text("$n") })
+                        val sel = n == current
+                        Box(
+                            Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
+                                .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { onPick(n) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("$n", fontWeight = FontWeight.Bold, color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface) }
                     }
                 }
             }
@@ -509,9 +516,10 @@ fun ProgressEntryCard(acts: List<StatActivity>, type: String, onClick: () -> Uni
                 )
                 Text("Previsões, melhores marcas e meta semanal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
             }
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.LocalFireDepartment, null, tint = if (streak > 0) Flame else MaterialTheme.colorScheme.outline, modifier = Modifier.size(48.dp))
-                Text("$streak", color = Color.White, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 8.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val tint = if (streak > 0) Flame else MaterialTheme.colorScheme.outline
+                Icon(Icons.Filled.LocalFireDepartment, null, tint = tint, modifier = Modifier.size(36.dp))
+                Text(if (streak == 1) "1 semana" else "$streak semanas", color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

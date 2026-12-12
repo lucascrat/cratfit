@@ -558,7 +558,7 @@ private fun RecordsSection(type: String, r: TypeRecords?) {
         }
         if (r?.efforts.isNullOrEmpty() && RecordsMath.effortsFor(type).isNotEmpty()) {
             Text(
-                "Os melhores tempos de 1 km, 5 km e 10 km aparecem depois que você grava atividades por este app.",
+                "Seus melhores tempos em 400 m, 1 km, milha, 5 km e 10 km aparecem depois que você grava atividades.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
