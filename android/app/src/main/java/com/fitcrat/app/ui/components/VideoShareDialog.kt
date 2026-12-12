@@ -80,7 +80,7 @@ fun VideoShareDialog(file: File, onClose: () -> Unit, onMessage: (String) -> Uni
                     "Compartilhe sua atividade", color = Color.White, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 10.dp),
                 )
-                ShareIconsRow(file, "video/mp4", onMessage, dark = true, modifier = Modifier.padding(bottom = 16.dp))
+                ShareIconsRow(file, "video/mp4", onMessage, dark = true, modifier = Modifier.padding(bottom = 56.dp))
             }
         }
     }

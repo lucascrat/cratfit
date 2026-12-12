@@ -96,7 +96,9 @@ class ActivityDetailViewModel(
         return com.fitcrat.app.video.VideoInput(
             type = a.type, title = a.title ?: com.fitcrat.app.nutrition.SocialMath.typeLabel(a.type),
             distanceM = a.distanceM, elapsedSec = a.duration_seconds.toLong(),
-            averagePaceSecPerKm = com.fitcrat.app.run.RunMath.averagePace(a.duration_seconds.toLong(), a.distanceM),
+            // mesmo ritmo mostrado na tela (o salvo), se houver
+            averagePaceSecPerKm = a.pace?.split(':')?.takeIf { it.size == 2 }?.let { (m, s) -> m.trim().toIntOrNull()?.let { mm -> s.trim().take(2).toIntOrNull()?.let { mm * 60 + it } } }
+                ?: com.fitcrat.app.run.RunMath.averagePace(a.duration_seconds.toLong(), a.distanceM),
             calories = a.calories ?: 0, elevationGainM = a.elevationM,
             splits = _ui.value.splits.filter { it.meters >= splitM - 1 }.map { it.sec },
             splitDistanceM = splitM, route = a.route,

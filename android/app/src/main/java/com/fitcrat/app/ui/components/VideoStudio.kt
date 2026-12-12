@@ -172,7 +172,7 @@ fun VideoStudioDialog(route: List<RoutePoint>, title: String, onClose: () -> Uni
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             MusicLibrary.tracks.filter { it.style == style }.forEach { t ->
                                 MusicTile(
-                                    name = "${t.name} • ${t.bpm} bpm", selected = music?.id == t.id,
+                                    name = t.name, sub = "${t.bpm} bpm", selected = music?.id == t.id,
                                     colors = listOf(Color(t.color1), Color(t.color2)),
                                     icon = if (playing == t.id) Icons.Filled.Stop else Icons.Filled.PlayArrow,
                                     loading = loadingTrack == t.id,
@@ -198,7 +198,7 @@ fun VideoStudioDialog(route: List<RoutePoint>, title: String, onClose: () -> Uni
                             onCreate(VideoOptions(effect, shownFormat, music, color), shot)
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().padding(16.dp).height(54.dp), shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 72.dp).height(54.dp), shape = RoundedCornerShape(18.dp),
                 ) {
                     if (creating) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
                     else Text("Criar vídeo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
@@ -236,14 +236,17 @@ private fun EffectCard(e: VideoEffect, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun MusicTile(name: String, selected: Boolean, colors: List<Color>, icon: ImageVector, loading: Boolean, onClick: () -> Unit) {
+private fun MusicTile(name: String, sub: String? = null, selected: Boolean, colors: List<Color>, icon: ImageVector, loading: Boolean, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Color.Transparent, modifier = Modifier.size(width = 132.dp, height = 116.dp)) {
         Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors))) {
-            Box(Modifier.align(Alignment.Center).size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.align(Alignment.TopStart).padding(10.dp).size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
                 if (loading) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
                 else Icon(icon, null, tint = Color.White)
             }
-            Text(name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 2, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
+            Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                Text(name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                if (sub != null) Text(sub, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+            }
             if (selected) Icon(Icons.Filled.CheckCircle, "Escolhida", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp))
         }
     }

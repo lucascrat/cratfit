@@ -70,7 +70,11 @@ class CinematicRenderer(
 
     init {
         if (shot != null && shot.points.size == input.route.size && shot.bitmap.width > 0) {
-            map = shot.bitmap; pts = shot.points; ownsMap = false
+            // corta a faixa de baixo (logo do Google), para ele não aparecer espelhado nas bordas
+            val b = shot.bitmap
+            val cut = (b.height * 0.07f).toInt()
+            map = if (b.height - cut > 100) Bitmap.createBitmap(b, 0, 0, b.width, b.height - cut) else b
+            pts = shot.points; ownsMap = map !== b
         } else {
             val size = 1024
             map = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
