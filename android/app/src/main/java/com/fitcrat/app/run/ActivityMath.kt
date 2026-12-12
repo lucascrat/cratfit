@@ -14,8 +14,20 @@ data class SeriesPoint(val km: Double, val value: Double)
 object ActivityMath {
 
     /** Tempo em movimento (s) no ponto k: usa elapsedMs (sem pausas) ou a diferença de horário. */
-    private fun t(route: List<RoutePoint>, k: Int): Double =
+    private fun rawT(route: List<RoutePoint>, k: Int): Double =
         (route[k].elapsedMs ?: (route[k].timestamp - route[0].timestamp)) / 1000.0
+
+    /**
+     * Fator que leva o tempo da rota ao tempo do cronômetro (`totalSec`). O último ponto de GPS
+     * costuma chegar antes de o usuário parar o cronômetro; sem o ajuste, as parciais ficam mais
+     * rápidas que o ritmo médio mostrado no topo. Diferenças absurdas (mais de 2x) são ignoradas.
+     */
+    internal fun timeScale(route: List<RoutePoint>, totalSec: Int?): Double {
+        val end = rawT(route, route.lastIndex)
+        if (totalSec == null || totalSec <= 0 || end <= 0) return 1.0
+        val f = totalSec / end
+        return if (f in 0.5..2.0) f else 1.0
+    }
 
     private fun cumulative(route: List<RoutePoint>): DoubleArray {
         val cum = DoubleArray(route.size)
@@ -38,10 +50,13 @@ object ActivityMath {
 
     /**
      * Parciais de `splitM` metros (padrão 1 km). O trecho final entra se tiver pelo menos 50 m.
-     * O tempo de cada marca é interpolado entre os dois pontos de GPS que a cercam.
+     * O tempo de cada marca é interpolado entre os dois pontos de GPS que a cercam e ajustado ao
+     * tempo do cronômetro (`totalSec`), para as parciais baterem com o ritmo médio.
      */
-    fun splits(route: List<RoutePoint>, splitM: Double = 1000.0): List<SplitRow> {
+    fun splits(route: List<RoutePoint>, splitM: Double = 1000.0, totalSec: Int? = null): List<SplitRow> {
         if (route.size < 2) return emptyList()
+        val sc = timeScale(route, totalSec)
+        fun t(k: Int) = rawT(route, k) * sc
         val cum = cumulative(route)
         val out = ArrayList<SplitRow>()
         var lastT = 0.0
@@ -51,7 +66,7 @@ object ActivityMath {
                 val mark = (out.size + 1) * splitM
                 val seg = cum[k] - cum[k - 1]
                 val f = if (seg > 0) (mark - cum[k - 1]) / seg else 1.0
-                val at = t(route, k - 1) + f * (t(route, k) - t(route, k - 1))
+                val at = t(k - 1) + f * (t(k) - t(k - 1))
                 out += SplitRow(out.size + 1, splitM, Math.round(at - lastT).toInt().coerceAtLeast(1), elevDelta(route, cum, lastD, mark))
                 lastT = at
                 lastD = mark
@@ -59,7 +74,7 @@ object ActivityMath {
         }
         val rest = cum.last() - out.size * splitM
         if (rest >= 50) {
-            out += SplitRow(out.size + 1, rest, Math.round(t(route, route.lastIndex) - lastT).toInt().coerceAtLeast(1), elevDelta(route, cum, lastD, cum.last()))
+            out += SplitRow(out.size + 1, rest, Math.round(t(route.lastIndex) - lastT).toInt().coerceAtLeast(1), elevDelta(route, cum, lastD, cum.last()))
         }
         return out
     }
@@ -71,22 +86,40 @@ object ActivityMath {
     }
 
     /**
-     * Ritmo ao longo da atividade, em `buckets` faixas de distância iguais (média de cada faixa,
-     * o que já suaviza o ruído do GPS). Faixas sem tempo ficam de fora.
+     * Ritmo ao longo da atividade, em `buckets` faixas de distância iguais. Para tirar o ruído do
+     * GPS: mediana móvel de 3 faixas e corte dos extremos (abaixo do 5º e acima do 95º percentil),
+     * o que some com os picos falsos no início e no fim.
      */
-    fun paceSeries(route: List<RoutePoint>, buckets: Int = 40): List<SeriesPoint> {
+    fun paceSeries(route: List<RoutePoint>, buckets: Int = 40, totalSec: Int? = null): List<SeriesPoint> {
         if (route.size < 2) return emptyList()
+        val sc = timeScale(route, totalSec)
         val cum = cumulative(route)
         val total = cum.last()
         if (total < 100) return emptyList()
         val n = buckets.coerceAtMost((total / 25).toInt().coerceAtLeast(2))
         val width = total / n
-        return (0 until n).mapNotNull { b ->
+        val raw = (0 until n).mapNotNull { b ->
             val from = b * width
             val to = from + width
-            val sec = timeAt(route, cum, to) - timeAt(route, cum, from)
+            val sec = (timeAt(route, cum, to) - timeAt(route, cum, from)) * sc
             if (sec <= 0) null else SeriesPoint((from + width / 2) / 1000, sec * 1000 / width)
         }
+        // a primeira e a última faixa misturam o GPS pegando sinal e a parada para salvar
+        val core = if (raw.size >= 6) raw.subList(1, raw.size - 1) else raw
+        return smooth(core)
+    }
+
+    /** Mediana móvel de 3 pontos e depois corte nos percentis 5 e 95. */
+    internal fun smooth(points: List<SeriesPoint>): List<SeriesPoint> {
+        if (points.size < 3) return points
+        val med = points.mapIndexed { i, p ->
+            val w = listOfNotNull(points.getOrNull(i - 1), p, points.getOrNull(i + 1)).map { it.value }.sorted()
+            p.copy(value = w[w.size / 2])
+        }
+        val sorted = med.map { it.value }.sorted()
+        val lo = sorted[(sorted.size * 0.1).toInt()]
+        val hi = sorted[((sorted.size - 1) * 0.9).toInt()]
+        return med.map { it.copy(value = it.value.coerceIn(lo, hi)) }
     }
 
     /** Altitude ao longo da atividade (null se a rota não tiver altitude). */
@@ -103,10 +136,10 @@ object ActivityMath {
 
     private fun timeAt(route: List<RoutePoint>, cum: DoubleArray, d: Double): Double {
         var k = cum.indexOfFirst { it >= d }
-        if (k <= 0) return if (k == 0) 0.0 else t(route, route.lastIndex)
+        if (k <= 0) return if (k == 0) 0.0 else rawT(route, route.lastIndex)
         val seg = cum[k] - cum[k - 1]
         val f = if (seg > 0) (d - cum[k - 1]) / seg else 1.0
-        return t(route, k - 1) + f * (t(route, k) - t(route, k - 1))
+        return rawT(route, k - 1) + f * (rawT(route, k) - rawT(route, k - 1))
     }
 
     /** Nome curto da conquista: "RP" para o recorde, "2º" e "3º" para as outras posições. */

@@ -216,12 +216,14 @@ private fun Title(text: String) = Text(text, style = MaterialTheme.typography.ti
 @Composable
 private fun StatsGrid(a: ActivityDetailDto) {
     val cycling = a.type == "cycling"
-    val avgPace = RunMath.averagePace(a.duration_seconds.toLong(), a.distanceM)
+    // mesmo ritmo salvo que o feed e o histórico mostram; recalcula só se faltar
+    val avgPace = a.pace?.takeIf { it.isNotBlank() && it != "--:--" }
+        ?: RunMath.formatPace(RunMath.averagePace(a.duration_seconds.toLong(), a.distanceM))
     val kmh = if (a.duration_seconds > 0) a.distanceM / a.duration_seconds * 3.6 else 0.0
     val cells = buildList {
         add("Distância" to "%.2f km".format(PtBr, a.distanceM / 1000))
         add("Tempo" to RunMath.formatDuration(a.duration_seconds.toLong()))
-        add(if (cycling) "Velocidade" to "${RunMath.formatSpeedKmh(kmh)} km/h" else "Ritmo" to "${RunMath.formatPace(avgPace)} /km")
+        add(if (cycling) "Velocidade" to "${RunMath.formatSpeedKmh(kmh)} km/h" else "Ritmo" to "$avgPace /km")
         add("Elevação" to "%.0f m".format(a.elevationM))
         a.calories?.takeIf { it > 0 }?.let { add("Calorias" to "$it kcal") }
         a.effort_level?.let { add("Esforço" to "$it/10") }
@@ -390,8 +392,8 @@ private fun SplitsCard(splits: List<SplitRow>, cycling: Boolean) {
         Title("Parciais")
         Spacer(Modifier.height(10.dp))
         Row {
-            Text(if (cycling) "Trecho" else "Km", Modifier.width(52.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (cycling) "Veloc." else "Ritmo", Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (cycling) "Trecho" else "Km", Modifier.width(72.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (cycling) "Veloc." else "Ritmo", Modifier.width(72.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
             if (hasElev) Text("Elev", Modifier.width(52.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -402,11 +404,11 @@ private fun SplitsCard(splits: List<SplitRow>, cycling: Boolean) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (partial) (if (s.meters >= 1000) "%.1f".format(PtBr, s.meters / 1000) else "${s.meters.toInt()} m") else if (cycling) "${s.index * 5}" else "${s.index}",
-                    Modifier.width(52.dp), fontWeight = FontWeight.SemiBold,
+                    Modifier.width(72.dp), fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     if (cycling) RunMath.formatSpeedKmh(s.speedKmh) else RunMath.formatPace(s.paceSecPerKm),
-                    Modifier.width(64.dp), fontWeight = FontWeight.Bold, color = if (best) primary else MaterialTheme.colorScheme.onSurface,
+                    Modifier.width(72.dp).padding(end = 8.dp), fontWeight = FontWeight.Bold, color = if (best) primary else MaterialTheme.colorScheme.onSurface,
                 )
                 // barra: maior = mais rápido
                 val span = max(1, slowest - fastest)
@@ -437,7 +439,8 @@ private fun ChartsCard(pace: List<SeriesPoint>, elevation: List<SeriesPoint>, cy
             )
             Spacer(Modifier.height(8.dp))
             // ritmo: mais rápido fica em cima (eixo invertido)
-            LineChart(pace.map { it.km }, values, primary, invert = !cycling, fill = false)
+            // escala mínima de 1:30 /km (ou 10 km/h) para pequenas variações não parecerem enormes
+            LineChart(pace.map { it.km }, values, primary, invert = !cycling, fill = false, minSpan = if (cycling) 10.0 else 90.0)
             Spacer(Modifier.height(16.dp))
         }
         if (elevation.size >= 2) {

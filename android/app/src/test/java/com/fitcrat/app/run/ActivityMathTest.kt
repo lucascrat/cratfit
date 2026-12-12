@@ -60,6 +60,26 @@ class ActivityMathTest {
         assertEquals(50.0, e[1].value, 1.0)
     }
 
+    @Test fun splitsMatchStopwatchTime() {
+        // rota de 523 m em 66 s, mas o cronômetro marcou 74 s: a parcial deve bater com 74 s
+        val r = route(520, secPer10m = { 66.0 / 52 })
+        val s = ActivityMath.splits(r, totalSec = 74)
+        assertEquals(1, s.size)
+        assertEquals(74, s[0].sec)
+        // diferença absurda é ignorada
+        assertEquals(66, ActivityMath.splits(r, totalSec = 1000)[0].sec)
+    }
+
+    @Test fun paceSeriesDropsGpsSpikes() {
+        // ritmo constante de 5:00/km com um pico falso no meio e o fim muito lento
+        val r = route(2000, secPer10m = { i -> when (i) { in 95..100 -> 0.5; in 195..200 -> 20.0; else -> 3.0 } })
+        val p = ActivityMath.paceSeries(r, buckets = 20)
+        val fastest = p.minOf { it.value }
+        val slowest = p.maxOf { it.value }
+        assertTrue("mais rápido $fastest", fastest > 250)
+        assertTrue("mais lento $slowest", slowest < 700)
+    }
+
     @Test fun rankLabels() {
         assertEquals("RP", ActivityMath.rankLabel(1))
         assertEquals("2º", ActivityMath.rankLabel(2))
