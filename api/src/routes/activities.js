@@ -5,7 +5,25 @@ const { requireAuth, optionalAuth } = require('../middleware/auth');
 const router = Router();
 const { FEED_COLS } = require('./users');
 const { TYPES_WITH_EFFORTS, sanitizeEfforts, computeEfforts } = require('../services/bestEfforts');
-const { achievements, generateAnalysis } = require('../services/activityAnalysis');
+const { achievements, attachAchievements, generateAnalysis } = require('../services/activityAnalysis');
+const { keyFromPublicUrl } = require('../config/r2api');
+
+const MAX_PHOTOS = 6;
+
+/**
+ * Lista de fotos válida para a atividade: só links nossos do R2, enviados por este
+ * usuário pela rota de imagem de post (posts/<userId>/...). Null se a lista for inválida.
+ */
+function cleanPhotoUrls(list, userId) {
+    if (!Array.isArray(list) || list.length > MAX_PHOTOS) return null;
+    const out = [];
+    for (const url of list) {
+        const key = keyFromPublicUrl(url);
+        if (!key || !key.startsWith(`posts/${userId}/`)) return null;
+        if (!out.includes(url)) out.push(url);
+    }
+    return out;
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -89,6 +107,7 @@ router.get('/feed', optionalAuth, async (req, res, next) => {
              ORDER BY f.created_at DESC LIMIT $1`,
             [limit, me, before]
         );
+        await attachAchievements(result.rows);
         res.json({ data: result.rows, error: null });
     } catch (err) { next(err); }
 });
@@ -103,14 +122,30 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
         if (typeof req.body.title === 'string' && req.body.title.trim()) updates.title = req.body.title.trim().slice(0, 255);
         if (typeof req.body.map_image_url === 'string' && /^https:\/\//.test(req.body.map_image_url)) updates.map_image_url = req.body.map_image_url;
         if (typeof req.body.video_url === 'string' && /^https:\/\//.test(req.body.video_url)) updates.video_url = req.body.video_url;
+        let oldPhotos = null;
+        if (req.body.photo_urls !== undefined) {
+            const photos = cleanPhotoUrls(req.body.photo_urls, req.user.id);
+            if (!photos) return res.status(400).json({ error: `Fotos inválidas (até ${MAX_PHOTOS}, enviadas pelo app)` });
+            const cur = await query('SELECT photo_urls FROM activities WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+            if (!cur.rows[0]) return res.status(404).json({ error: 'Activity not found' });
+            oldPhotos = cur.rows[0].photo_urls || [];
+            updates.photo_urls = JSON.stringify(photos);
+        }
         if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nada para atualizar' });
 
-        const sets = Object.keys(updates).map((k, i) => `${k} = $${i + 3}`);
+        const sets = Object.keys(updates).map((k, i) => `${k} = $${i + 3}${k === 'photo_urls' ? '::jsonb' : ''}`);
         const result = await query(
-            `UPDATE activities SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2 RETURNING id, is_public, description, title, map_image_url, video_url`,
+            `UPDATE activities SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2
+             RETURNING id, is_public, description, title, map_image_url, video_url, photo_urls`,
             [req.params.id, req.user.id, ...Object.values(updates)]
         );
         if (!result.rows[0]) return res.status(404).json({ error: 'Activity not found' });
+        // fotos tiradas do carrossel saem também do R2 (sem travar a resposta)
+        if (oldPhotos) {
+            const { deleteByUrl } = require('../services/storageService');
+            const kept = new Set(result.rows[0].photo_urls || []);
+            Promise.all(oldPhotos.filter((u) => !kept.has(u)).map(deleteByUrl)).catch(() => {});
+        }
         res.json({ data: result.rows[0], error: null });
     } catch (err) { next(err); }
 });
@@ -119,11 +154,12 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
 router.delete('/:id', requireAuth, async (req, res, next) => {
     try {
         if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
-        const r = await query('DELETE FROM activities WHERE id = $1 AND user_id = $2 RETURNING map_image_url, video_url', [req.params.id, req.user.id]);
+        const r = await query('DELETE FROM activities WHERE id = $1 AND user_id = $2 RETURNING map_image_url, video_url, photo_urls', [req.params.id, req.user.id]);
         if (r.rowCount === 0) return res.status(404).json({ error: 'Activity not found' });
-        // Apaga do R2 a imagem e o vídeo da atividade (sem travar a resposta)
+        // Apaga do R2 a imagem, as fotos e o vídeo da atividade (sem travar a resposta)
         const { deleteByUrl } = require('../services/storageService');
-        Promise.all([deleteByUrl(r.rows[0].map_image_url), deleteByUrl(r.rows[0].video_url)]).catch(() => {});
+        const row = r.rows[0];
+        Promise.all([row.map_image_url, row.video_url, ...(row.photo_urls || [])].map(deleteByUrl)).catch(() => {});
         res.json({ data: { deleted: true }, error: null });
     } catch (err) { next(err); }
 });
@@ -149,7 +185,8 @@ router.get('/:id/detail', optionalAuth, async (req, res, next) => {
         const me = req.user?.id || null;
         const r = await query(
             `SELECT a.id, a.user_id, a.title, a.type, a.distance_km, a.duration_seconds, a.pace, a.calories,
-                    a.elevation_gain_m, a.route_data, a.map_image_url, a.video_url, a.is_public, a.description,
+                    a.elevation_gain_m, a.route_data, a.map_image_url, a.video_url,
+                    COALESCE(a.photo_urls, '[]'::jsonb) AS photo_urls, a.is_public, a.description,
                     a.effort_level, a.notes, a.created_at, COALESCE(a.best_efforts, '{}'::jsonb) AS best_efforts,
                     a.ai_analysis, u.name AS user_name, u.avatar_url AS user_avatar_url,
                     (SELECT COUNT(*) FROM activity_likes l WHERE l.activity_id = a.id)::int AS likes_count,

@@ -53,6 +53,7 @@ data class ActivityDetailDto(
     val route_data: List<RoutePointDto>? = null,
     val map_image_url: String? = null,
     val video_url: String? = null,
+    val photo_urls: List<String> = emptyList(),
     val is_public: Boolean = true,
     val description: String? = null,
     val effort_level: Int? = null,

@@ -77,7 +77,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.material.icons.filled.EmojiEvents
+import com.fitcrat.app.data.AchievementDto
 import com.fitcrat.app.data.CommentDto
+import com.fitcrat.app.run.ActivityMath
+import com.fitcrat.app.run.Effort
+import com.fitcrat.app.ui.components.MediaCarousel
+import com.fitcrat.app.ui.components.mediaPages
 import com.fitcrat.app.data.FeedItemDto
 import com.fitcrat.app.data.PersonDto
 import com.fitcrat.app.nutrition.SocialMath
@@ -158,22 +164,18 @@ fun PostCard(
             }
         }
 
-        // imagem (toque duplo curte com coração explodindo)
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(4f / 5f).background(Color(0xFFE8F5EC))
-                .pointerInput(a.id, a.liked_by_me) {
-                    detectTapGestures(onDoubleTap = {
-                        if (!a.liked_by_me) likeWithBounce()
-                        scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(650)); burst.snapTo(0f) }
-                    })
+        // imagem, fotos e vídeo em carrossel (toque duplo curte com coração explodindo)
+        val pages = remember(a.id, a.map_image_url, a.photo_urls, a.video_url) { mediaPages(a.map_image_url, a.photo_urls, a.video_url) }
+        Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).background(Color(0xFFE8F5EC)), contentAlignment = Alignment.Center) {
+            MediaCarousel(
+                pages, Modifier.fillMaxSize(),
+                onDoubleTap = {
+                    if (!a.liked_by_me) likeWithBounce()
+                    scope.launch { burst.snapTo(0f); burst.animateTo(1f, tween(650)); burst.snapTo(0f) }
                 },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (!a.map_image_url.isNullOrBlank()) {
-                AsyncImage(a.map_image_url, a.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            } else {
-                StatsArt(a)
-            }
+                fallback = { StatsArt(a) },
+                overlay = { page -> if (page == 0 && a.achievements.isNotEmpty()) AchievementBadge(a.achievements, Modifier.align(Alignment.TopStart).padding(10.dp)) },
+            )
             val b = burst.value
             if (b > 0f) {
                 Icon(
@@ -230,6 +232,30 @@ fun PostCard(
             }
             Spacer(Modifier.size(10.dp))
         }
+    }
+}
+
+/**
+ * Selo do post: a melhor conquista ("RP 400 m", "2º 1 km") e quantas mais houver.
+ * Recorde em dourado; 2º e 3º em prata e bronze.
+ */
+@Composable
+fun AchievementBadge(list: List<AchievementDto>, modifier: Modifier = Modifier) {
+    val best = list.minByOrNull { it.rank } ?: return
+    val effort = Effort.byKey(best.effort) ?: return
+    val color = when (best.rank) { 1 -> Color(0xFFF2B705); 2 -> Color(0xFF9AA4AD); else -> Color(0xFFCD7F4A) }
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(start = 4.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(22.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.EmojiEvents, null, tint = Color.White, modifier = Modifier.size(14.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(
+            "${ActivityMath.rankLabel(best.rank)} ${effort.label}" + if (list.size > 1) "  +${list.size - 1}" else "",
+            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp,
+        )
     }
 }
 

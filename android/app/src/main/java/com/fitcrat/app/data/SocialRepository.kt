@@ -30,6 +30,11 @@ data class FeedItemDto(
     @Serializable(with = FlexDoubleSerializer::class) val comments_count: Double? = null,
     val liked_by_me: Boolean = false,
     val author_followed: Boolean = false,
+    val video_url: String? = null,
+    /** Fotos extras do carrossel (R2). */
+    val photo_urls: List<String> = emptyList(),
+    /** Selos: recordes e 2º/3º melhores tempos desta atividade. */
+    val achievements: List<AchievementDto> = emptyList(),
 ) {
     val likes: Int get() = likes_count?.toInt() ?: 0
     val comments: Int get() = comments_count?.toInt() ?: 0
@@ -87,7 +92,10 @@ data class PersonDto(
 data class FollowResult(val following: Boolean, val followers_count: Int = 0)
 
 @Serializable
-data class PatchActivityRequest(val is_public: Boolean? = null, val description: String? = null, val map_image_url: String? = null, val video_url: String? = null)
+data class PatchActivityRequest(
+    val is_public: Boolean? = null, val description: String? = null, val map_image_url: String? = null,
+    val video_url: String? = null, val photo_urls: List<String>? = null,
+)
 
 @Serializable
 data class ProfileEditRequest(val name: String? = null, val bio: String? = null, val avatar_url: String? = null)
@@ -130,6 +138,11 @@ data class EventDto(
 
 class SocialRepository(private val client: ApiClient) {
 
+    companion object {
+        /** Fotos extras por atividade (o servidor aceita até 6). */
+        const val MAX_PHOTOS = 6
+    }
+
     private suspend fun <T> api(block: suspend () -> retrofit2.Response<T>): Result<T> = try {
         val r = block()
         val body = r.body()
@@ -137,6 +150,8 @@ class SocialRepository(private val client: ApiClient) {
         else Result.failure(Exception(client.errorMessage(r)))
     } catch (_: IOException) {
         Result.failure(Exception("Sem conexão com o servidor."))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
@@ -155,13 +170,28 @@ class SocialRepository(private val client: ApiClient) {
     suspend fun following(id: String): Result<List<PersonDto>> = api { client.api.following(id) }.map { it.data.orEmpty() }
     suspend fun search(q: String): Result<List<PersonDto>> = api { client.api.searchUsers(q) }.map { it.data.orEmpty() }
 
-    /** Publica no feed uma atividade já salva, com legenda e imagem (opcional). */
-    suspend fun publish(activityId: String, caption: String, imageJpeg: ByteArray?): Result<Unit> {
-        val url = imageJpeg?.let { bytes ->
-            api { client.api.uploadActivityImage(part(bytes, "atividade.jpg")) }.getOrNull()?.link
-        }
-        return api { client.api.patchActivity(activityId, PatchActivityRequest(is_public = true, description = caption.trim(), map_image_url = url)) }.map { }
+    /**
+     * Publica no feed uma atividade já salva, com legenda, imagem do post (opcional) e fotos
+     * extras do carrossel. Se alguma foto não subir, posta com as que subiram.
+     */
+    suspend fun publish(activityId: String, caption: String, imageJpeg: ByteArray?, photos: List<ByteArray> = emptyList()): Result<Unit> {
+        val url = imageJpeg?.let { bytes -> uploadPostPhoto(bytes).getOrNull() }
+        val photoUrls = photos.take(MAX_PHOTOS).mapNotNull { uploadPostPhoto(it).getOrNull() }
+        return api {
+            client.api.patchActivity(
+                activityId,
+                PatchActivityRequest(is_public = true, description = caption.trim(), map_image_url = url, photo_urls = photoUrls.takeIf { it.isNotEmpty() }),
+            )
+        }.map { }
     }
+
+    /** Guarda no R2 uma foto de post. Devolve o link público. */
+    suspend fun uploadPostPhoto(jpeg: ByteArray): Result<String> =
+        api { client.api.uploadActivityImage(part(jpeg, "foto.jpg")) }.mapCatching { it.link ?: error("O servidor não guardou a foto.") }
+
+    /** Troca a lista de fotos do carrossel (as tiradas da lista saem do R2 no servidor). */
+    suspend fun setPhotos(activityId: String, urls: List<String>): Result<List<String>> =
+        api { client.api.patchActivity(activityId, PatchActivityRequest(photo_urls = urls.take(MAX_PHOTOS))) }.map { urls.take(MAX_PHOTOS) }
 
     suspend fun unpublish(activityId: String): Result<Unit> =
         api { client.api.patchActivity(activityId, PatchActivityRequest(is_public = false)) }.map { }

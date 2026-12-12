@@ -33,7 +33,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -239,10 +242,26 @@ private fun Count(n: Int?, label: String, text: String? = null, onClick: () -> U
 }
 
 @Composable
+private fun TileIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, tint: Color = Color.White) {
+    Icon(
+        icon, desc, tint = tint,
+        modifier = Modifier.size(20.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)).padding(3.dp),
+    )
+}
+
+@Composable
 private fun GridTile(p: FeedItemDto, onClick: () -> Unit) {
     Box(Modifier.aspectRatio(1f).clickable(onClick = onClick)) {
-        if (!p.map_image_url.isNullOrBlank()) AsyncImage(p.map_image_url, p.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        val cover = p.map_image_url?.takeIf { it.isNotBlank() } ?: p.photo_urls.firstOrNull()
+        if (cover != null) AsyncImage(cover, p.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else StatsArt(p, compact = true)
+        // canto de cima: vídeo, várias fotos e recorde (como no Instagram)
+        val count = (if (p.map_image_url.isNullOrBlank()) 0 else 1) + p.photo_urls.size
+        Row(Modifier.align(Alignment.TopEnd).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (p.achievements.any { it.rank == 1 }) TileIcon(Icons.Filled.EmojiEvents, "Recorde", Color(0xFFF2B705))
+            if (count > 1) TileIcon(Icons.Filled.Collections, "Várias fotos")
+            if (!p.video_url.isNullOrBlank()) TileIcon(Icons.Filled.PlayArrow, "Vídeo")
+        }
         if (p.likes > 0) Row(
             Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,

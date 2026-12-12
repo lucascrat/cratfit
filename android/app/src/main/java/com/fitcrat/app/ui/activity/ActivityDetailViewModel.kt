@@ -31,12 +31,14 @@ data class DetailUi(
     val elevation: List<SeriesPoint> = emptyList(),
     val analyzing: Boolean = false,
     val analysisError: String? = null,
+    val uploadingPhotos: Boolean = false,
 )
 
 class ActivityDetailViewModel(
     private val id: String,
     private val repo: ActivityRepository,
     private val social: SocialRepository,
+    private val appContext: android.content.Context,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(DetailUi())
@@ -77,6 +79,38 @@ class ActivityDetailViewModel(
                 .onSuccess { text -> _ui.update { s -> s.copy(analyzing = false, act = s.act?.copy(ai_analysis = text)) } }
                 .onFailure { e -> _ui.update { it.copy(analyzing = false, analysisError = e.message) } }
         }
+    }
+
+    // ---- fotos do carrossel (só o dono) ----
+
+    /** Envia as fotos escolhidas na galeria ao R2 e acrescenta ao carrossel. */
+    fun addPhotos(uris: List<android.net.Uri>) {
+        val a = _ui.value.act ?: return
+        if (!a.is_mine || _ui.value.uploadingPhotos || uris.isEmpty()) return
+        viewModelScope.launch {
+            _ui.update { it.copy(uploadingPhotos = true) }
+            val room = SocialRepository.MAX_PHOTOS - a.photo_urls.size
+            val urls = withContext(Dispatchers.IO) {
+                uris.take(room).mapNotNull { uri ->
+                    com.fitcrat.app.nutrition.ImageEncoder.toJpegBytes(appContext, uri, maxSide = 1600, quality = 82)?.let { social.uploadPostPhoto(it).getOrNull() }
+                }
+            }
+            if (urls.isEmpty()) { _message.value = "Não foi possível enviar as fotos."; _ui.update { it.copy(uploadingPhotos = false) }; return@launch }
+            savePhotos(a.photo_urls + urls)
+            _ui.update { it.copy(uploadingPhotos = false) }
+        }
+    }
+
+    fun removePhoto(url: String) {
+        val a = _ui.value.act ?: return
+        if (!a.is_mine) return
+        viewModelScope.launch { savePhotos(a.photo_urls - url) }
+    }
+
+    private suspend fun savePhotos(list: List<String>) {
+        social.setPhotos(id, list)
+            .onSuccess { saved -> _ui.update { s -> s.copy(act = s.act?.copy(photo_urls = saved)) } }
+            .onFailure { e -> _message.value = "Não foi possível salvar as fotos: ${e.message}" }
     }
 
     fun toggleLike() {
@@ -129,7 +163,7 @@ class ActivityDetailViewModel(
         fun factory(id: String) = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                ActivityDetailViewModel(id, app.container.activities, app.container.social)
+                ActivityDetailViewModel(id, app.container.activities, app.container.social, app)
             }
         }
     }

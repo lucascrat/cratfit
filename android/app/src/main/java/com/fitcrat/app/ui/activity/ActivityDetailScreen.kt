@@ -1,8 +1,6 @@
 package com.fitcrat.app.ui.activity
 
 import android.net.Uri
-import android.widget.MediaController
-import android.widget.VideoView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,7 +64,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +79,9 @@ import com.fitcrat.app.run.SeriesPoint
 import com.fitcrat.app.run.SplitRow
 import com.fitcrat.app.ui.components.AiMascot
 import com.fitcrat.app.ui.components.MascotMood
+import com.fitcrat.app.ui.components.MediaCarousel
+import com.fitcrat.app.ui.components.PhotoPickerRow
+import com.fitcrat.app.ui.components.mediaPages
 import com.fitcrat.app.ui.run.RouteView
 import com.fitcrat.app.ui.social.Avatar
 import com.fitcrat.app.ui.social.CommentsSheet
@@ -136,7 +136,9 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
                 if (a.is_mine || !a.ai_analysis.isNullOrBlank()) item {
                     CratiCard(a.ai_analysis, a.is_mine, ui.analyzing, ui.analysisError, onAnalyze = { vm.analyze() }, onRefresh = { vm.analyze(refresh = true) })
                 }
-                if (!a.map_image_url.isNullOrBlank() || !a.video_url.isNullOrBlank()) item { MediaCard(a) }
+                if (a.is_mine || !a.map_image_url.isNullOrBlank() || !a.video_url.isNullOrBlank() || a.photo_urls.isNotEmpty()) item {
+                    MediaCard(a, ui.uploadingPhotos, onAdd = vm::addPhotos, onRemove = vm::removePhoto)
+                }
                 if (ui.splits.isNotEmpty()) item { SplitsCard(ui.splits, a.type == "cycling") }
                 if (ui.pace.size >= 2 || ui.elevation.size >= 2) item { ChartsCard(ui.pace, ui.elevation, a.type == "cycling") }
                 a.notes?.takeIf { it.isNotBlank() }?.let { n -> item { NotesCard(n) } }
@@ -332,50 +334,32 @@ private fun CratiCard(text: String?, mine: Boolean, loading: Boolean, error: Str
 }
 
 @Composable
-private fun MediaCard(a: ActivityDetailDto) {
-    SectionCard {
-        Title("Fotos e vídeo")
-        Spacer(Modifier.height(12.dp))
-        a.map_image_url?.takeIf { it.isNotBlank() }?.let { url ->
-            AsyncImage(url, "Imagem da atividade", contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(16.dp)).background(Color(0xFFE8F5EC)))
-        }
-        a.video_url?.takeIf { it.isNotBlank() }?.let { url ->
-            if (!a.map_image_url.isNullOrBlank()) Spacer(Modifier.height(12.dp))
-            InlineVideo(url)
-        }
+private fun MediaCard(a: ActivityDetailDto, uploading: Boolean, onAdd: (List<Uri>) -> Unit, onRemove: (String) -> Unit) {
+    val hasImage = !a.map_image_url.isNullOrBlank()
+    val pages = remember(a.map_image_url, a.photo_urls, a.video_url) {
+        // sem imagem do post, o carrossel começa direto nas fotos
+        mediaPages(a.map_image_url, a.photo_urls, a.video_url).let { if (hasImage) it else it.drop(1) }
     }
-}
-
-/** Vídeo da atividade: capa com botão; ao tocar, toca ali mesmo com controles. */
-@Composable
-private fun InlineVideo(url: String) {
-    var playing by remember(url) { mutableStateOf(false) }
-    Box(
-        Modifier.fillMaxWidth().aspectRatio(9f / 16f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0F2A1C)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!playing) {
-            Column(Modifier.fillMaxSize().clickable { playing = true }, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(72.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.PlayArrow, "Reproduzir vídeo", tint = Color(0xFF166534), modifier = Modifier.size(44.dp))
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("Vídeo da atividade", color = Color.White, fontWeight = FontWeight.SemiBold)
-            }
-        } else {
-            AndroidView(
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        val controls = MediaController(ctx)
-                        controls.setAnchorView(this)
-                        setMediaController(controls)
-                        setVideoURI(Uri.parse(url))
-                        setOnPreparedListener { mp -> mp.isLooping = true; start() }
-                    }
-                },
-                onRelease = { it.stopPlayback() },
-                modifier = Modifier.fillMaxSize(),
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Title("Fotos e vídeo")
+            Spacer(Modifier.weight(1f))
+            if (uploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        if (pages.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            MediaCarousel(pages, Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(16.dp)).background(Color(0xFFE8F5EC)))
+        }
+        if (a.is_mine) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                if (a.photo_urls.isEmpty()) "Adicione fotos do treino: elas aparecem no carrossel do feed." else "Suas fotos (toque no X para tirar):",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            PhotoPickerRow(
+                a.photo_urls, onChange = { left -> (a.photo_urls - left.toSet()).forEach(onRemove) },
+                enabled = !uploading, max = com.fitcrat.app.data.SocialRepository.MAX_PHOTOS, onPick = onAdd,
             )
         }
     }

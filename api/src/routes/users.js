@@ -10,6 +10,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const FEED_COLS = `f.id, f.user_id, f.title, f.type, f.distance_km, f.duration_seconds, f.pace, f.calories,
     f.elevation_gain_m, f.map_image_url, f.description, f.created_at,
     (SELECT a2.video_url FROM activities a2 WHERE a2.id = f.id) AS video_url,
+    (SELECT COALESCE(a2.photo_urls, '[]'::jsonb) FROM activities a2 WHERE a2.id = f.id) AS photo_urls,
+    (SELECT COALESCE(a2.best_efforts, '{}'::jsonb) FROM activities a2 WHERE a2.id = f.id) AS best_efforts,
     f.user_name, f.user_avatar_url, f.user_level, f.likes_count, f.comments_count`;
 
 // GET /users/me
@@ -121,6 +123,7 @@ router.get('/:id/activities', optionalAuth, async (req, res, next) => {
              ORDER BY f.created_at DESC LIMIT $4`,
             [req.params.id, req.user?.id || null, before, limit]
         );
+        await require('../services/activityAnalysis').attachAchievements(result.rows);
         res.json({ data: result.rows, error: null });
     } catch (err) { next(err); }
 });

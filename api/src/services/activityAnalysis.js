@@ -120,4 +120,17 @@ async function generateAnalysis(act, achievementsList, firstName) {
     return text.slice(0, 2000);
 }
 
-module.exports = { achievements, buildContext, generateAnalysis, fmtTime };
+/**
+ * Selos do feed: troca o best_efforts de cada item pelas conquistas (RP/2º/3º) daquela
+ * atividade. Uma consulta por item que tem esforços (as páginas têm até ~30 itens).
+ */
+async function attachAchievements(rows) {
+    await Promise.all(rows.map(async (row) => {
+        const efforts = row.best_efforts || {};
+        row.achievements = Object.keys(efforts).length ? await achievements(row).catch(() => []) : [];
+        delete row.best_efforts;
+    }));
+    return rows;
+}
+
+module.exports = { achievements, attachAchievements, buildContext, generateAnalysis, fmtTime };

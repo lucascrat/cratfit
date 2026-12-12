@@ -324,6 +324,7 @@ private fun PostOfferSheet(vm: RunViewModel) {
     val o = offer ?: return
     var caption by rememberSaveable(o.activityId) { mutableStateOf("") }
     var preview by remember(o.activityId) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var photos by remember(o.activityId) { mutableStateOf<List<android.net.Uri>>(emptyList()) }
     LaunchedEffect(o.activityId) {
         preview = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching { com.fitcrat.app.video.PostImage.render(o.input, o.shot) }.getOrNull()
@@ -351,12 +352,16 @@ private fun PostOfferSheet(vm: RunViewModel) {
                 if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), "Prévia do post", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 else CircularProgressIndicator()
             }
+            com.fitcrat.app.ui.components.PhotoPickerRow(
+                photos, onChange = { photos = it }, enabled = !o.posting,
+                max = com.fitcrat.app.data.SocialRepository.MAX_PHOTOS,
+            )
             OutlinedTextField(
                 caption, { caption = it.take(500) }, Modifier.fillMaxWidth(),
                 placeholder = { Text("Escreva uma legenda… (opcional)") }, minLines = 2, shape = RoundedCornerShape(16.dp),
             )
             Button(
-                onClick = { vm.publish(caption, preview) }, enabled = !o.posting,
+                onClick = { vm.publish(caption, preview, photos) }, enabled = !o.posting,
                 modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp),
             ) {
                 if (o.posting) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)

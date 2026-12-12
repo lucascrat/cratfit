@@ -43,13 +43,17 @@ class RunViewModel(
 
     fun dismissPost() { _postOffer.value = null }
 
-    fun publish(caption: String, image: android.graphics.Bitmap?) {
+    fun publish(caption: String, image: android.graphics.Bitmap?, photos: List<android.net.Uri> = emptyList()) {
         val offer = _postOffer.value ?: return
         if (offer.posting) return
         _postOffer.value = offer.copy(posting = true)
         viewModelScope.launch {
             val jpeg = image?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.fitcrat.app.video.PostImage.jpeg(it) } }
-            social.publish(offer.activityId, caption, jpeg)
+            // fotos da galeria: lado maior 1600 px, JPEG 82% (boa no feed, leve no R2)
+            val extra = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                photos.mapNotNull { com.fitcrat.app.nutrition.ImageEncoder.toJpegBytes(appContext, it, maxSide = 1600, quality = 82) }
+            }
+            social.publish(offer.activityId, caption, jpeg, extra)
                 .onSuccess { _postOffer.value = null; _message.value = "Postado no feed da comunidade! 🎉" }
                 .onFailure { e -> _postOffer.value = offer.copy(posting = false); _message.value = "Não foi possível postar: ${e.message}" }
         }
