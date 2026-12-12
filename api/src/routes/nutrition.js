@@ -241,20 +241,22 @@ router.post('/meals', requireAuth, async (req, res, next) => {
             let idx = 1;
 
             for (const item of items) {
-                placeholders.push(`($${idx},$${idx+1},$${idx+2},$${idx+3},$${idx+4},$${idx+5},$${idx+6},$${idx+7},$${idx+8})`);
+                placeholders.push(`($${idx},$${idx+1},$${idx+2},$${idx+3},$${idx+4},$${idx+5},$${idx+6},$${idx+7},$${idx+8},$${idx+9})`);
                 values.push(
                     mealId, item.name,
                     item.calories, item.protein || item.protein_g || 0,
                     item.carbs || item.carbs_g || 0, item.fats || item.fats_g || 0,
                     item.portion || item.portion_desc || null,
                     item.fiber || item.fiber_g || null,
-                    item.food_id || null
+                    item.food_id || null,
+                    // foto do prato guardada no R2 (POST /upload/meal-photo)
+                    typeof item.image_url === 'string' && /^https:\/\//.test(item.image_url) ? item.image_url.slice(0, 1000) : null
                 );
-                idx += 9;
+                idx += 10;
             }
 
             const itemsResult = await query(
-                `INSERT INTO meal_items (meal_id, name, calories, protein_g, carbs_g, fats_g, portion_desc, fiber_g, food_id)
+                `INSERT INTO meal_items (meal_id, name, calories, protein_g, carbs_g, fats_g, portion_desc, fiber_g, food_id, image_url)
                  VALUES ${placeholders.join(',')} RETURNING *`,
                 values
             );

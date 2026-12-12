@@ -9,6 +9,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // Colunas de uma atividade no feed (sem route_data, que é pesado).
 const FEED_COLS = `f.id, f.user_id, f.title, f.type, f.distance_km, f.duration_seconds, f.pace, f.calories,
     f.elevation_gain_m, f.map_image_url, f.description, f.created_at,
+    (SELECT a2.video_url FROM activities a2 WHERE a2.id = f.id) AS video_url,
     f.user_name, f.user_avatar_url, f.user_level, f.likes_count, f.comments_count`;
 
 // GET /users/me

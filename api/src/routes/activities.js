@@ -78,11 +78,12 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
         if (typeof req.body.description === 'string') updates.description = req.body.description.trim().slice(0, 1000);
         if (typeof req.body.title === 'string' && req.body.title.trim()) updates.title = req.body.title.trim().slice(0, 255);
         if (typeof req.body.map_image_url === 'string' && /^https:\/\//.test(req.body.map_image_url)) updates.map_image_url = req.body.map_image_url;
+        if (typeof req.body.video_url === 'string' && /^https:\/\//.test(req.body.video_url)) updates.video_url = req.body.video_url;
         if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nada para atualizar' });
 
         const sets = Object.keys(updates).map((k, i) => `${k} = $${i + 3}`);
         const result = await query(
-            `UPDATE activities SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2 RETURNING id, is_public, description, title, map_image_url`,
+            `UPDATE activities SET ${sets.join(', ')} WHERE id = $1 AND user_id = $2 RETURNING id, is_public, description, title, map_image_url, video_url`,
             [req.params.id, req.user.id, ...Object.values(updates)]
         );
         if (!result.rows[0]) return res.status(404).json({ error: 'Activity not found' });
@@ -94,8 +95,11 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
 router.delete('/:id', requireAuth, async (req, res, next) => {
     try {
         if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
-        const r = await query('DELETE FROM activities WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
+        const r = await query('DELETE FROM activities WHERE id = $1 AND user_id = $2 RETURNING map_image_url, video_url', [req.params.id, req.user.id]);
         if (r.rowCount === 0) return res.status(404).json({ error: 'Activity not found' });
+        // Apaga do R2 a imagem e o vídeo da atividade (sem travar a resposta)
+        const { deleteByUrl } = require('../services/storageService');
+        Promise.all([deleteByUrl(r.rows[0].map_image_url), deleteByUrl(r.rows[0].video_url)]).catch(() => {});
         res.json({ data: { deleted: true }, error: null });
     } catch (err) { next(err); }
 });

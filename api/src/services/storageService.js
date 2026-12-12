@@ -1,48 +1,54 @@
-const { putObject, deleteObject, getPublicUrl } = require('../config/r2api');
+const crypto = require('crypto');
+const { putObject, deleteObject, getPublicUrl, keyFromPublicUrl, isConfigured } = require('../config/r2api');
 
-const uploadFile = async (bucket, key, buffer, contentType) => {
+/** Falha de armazenamento: as rotas respondem 503 em vez de "ok" com link vazio. */
+class StorageError extends Error {
+    constructor(message) { super(message); this.status = 503; this.expose = true; }
+}
+
+const EXT = {
+    'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+    'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/webm': 'webm',
+};
+
+const extFor = (file) => EXT[file.mimetype] || (file.originalname || '').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+
+const newName = (file) => `${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${extFor(file)}`;
+
+const uploadFile = async (key, buffer, contentType) => {
+    if (!isConfigured()) throw new StorageError('Armazenamento indisponível no momento');
     try {
-        await putObject(bucket, key, buffer, contentType);
-        return getPublicUrl(key);
+        await putObject(key, buffer, contentType);
     } catch (err) {
-        console.error('R2 API Upload Error:', err);
-        return null;
+        console.error('[r2] upload falhou:', err.message);
+        throw new StorageError('Não foi possível guardar o arquivo');
     }
+    return getPublicUrl(key);
 };
 
-const deleteFile = async (bucket, key) => {
-    try {
-        await deleteObject(bucket, key);
-    } catch (err) {
-        console.error('R2 API Delete Error:', err);
-    }
+/** Apaga um arquivo nosso a partir do link público; ignora links de fora. */
+const deleteByUrl = async (url) => {
+    const key = keyFromPublicUrl(url);
+    if (!key) return;
+    try { await deleteObject(key); } catch (err) { console.error('[r2] delete falhou:', err.message); }
 };
 
-const uploadAvatar = async (userId, file) => {
-    const ext = file.originalname?.split('.').pop() || 'jpg';
-    const key = `avatars/${userId}/avatar-${Date.now()}.${ext}`;
-    return uploadFile(
-        process.env.R2_BUCKET_IMAGES || 'fitcrat-images',
-        key,
-        file.buffer,
-        file.mimetype
-    );
-};
+// Pastas por usuário: <pasta>/<userId>/<arquivo>
+const uploadUserFile = (folder, userId, file) =>
+    uploadFile(`${folder}/${userId}/${newName(file)}`, file.buffer, file.mimetype);
 
-const uploadActivityImage = async (userId, file) => {
-    const key = `activities/${userId}/${Date.now()}-map.png`;
-    return uploadFile(
-        process.env.R2_BUCKET_IMAGES || 'fitcrat-images',
-        key,
-        file.buffer,
-        file.mimetype || 'image/png'
-    );
-};
+const uploadAvatar = (userId, file) => uploadUserFile('avatars', userId, file);
+const uploadActivityImage = (userId, file) => uploadUserFile('posts', userId, file);
+const uploadMealPhoto = (userId, file) => uploadUserFile('meals', userId, file);
+const uploadActivityVideo = (userId, file) => uploadUserFile('videos', userId, file);
 
-const uploadGeneric = async (bucket, folder, file) => {
+// Arquivos do admin (exercícios, patrocinadores, academia)
+const uploadGeneric = (folder, file) => {
     const safe = (file.originalname || 'file').replace(/[^a-zA-Z0-9._-]/g, '');
-    const key = `${folder}/${Date.now()}_${safe}`;
-    return uploadFile(bucket, key, file.buffer, file.mimetype);
+    return uploadFile(`${folder}/${Date.now()}_${safe}`, file.buffer, file.mimetype);
 };
 
-module.exports = { uploadFile, deleteFile, uploadAvatar, uploadActivityImage, uploadGeneric };
+module.exports = {
+    StorageError, uploadFile, deleteByUrl,
+    uploadAvatar, uploadActivityImage, uploadMealPhoto, uploadActivityVideo, uploadGeneric,
+};

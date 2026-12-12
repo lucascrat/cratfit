@@ -3,6 +3,7 @@ package com.fitcrat.app.data
 import kotlinx.serialization.Serializable
 import java.io.IOException
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 // ---- feed de atividades públicas ----
@@ -86,15 +87,15 @@ data class PersonDto(
 data class FollowResult(val following: Boolean, val followers_count: Int = 0)
 
 @Serializable
-data class PatchActivityRequest(val is_public: Boolean? = null, val description: String? = null, val map_image_url: String? = null)
+data class PatchActivityRequest(val is_public: Boolean? = null, val description: String? = null, val map_image_url: String? = null, val video_url: String? = null)
 
 @Serializable
 data class ProfileEditRequest(val name: String? = null, val bio: String? = null, val avatar_url: String? = null)
 
-/** /upload/avatar devolve { data: url }; /upload/activity-image devolve { publicUrl }. */
+/** As rotas de upload devolvem { url, data, publicUrl } com o mesmo link do R2 (data/publicUrl: API antiga). */
 @Serializable
-data class UploadResponse(val data: String? = null, val publicUrl: String? = null) {
-    val url: String? get() = (data ?: publicUrl)?.takeIf { it.startsWith("http") }
+data class UploadResponse(val url: String? = null, val data: String? = null, val publicUrl: String? = null) {
+    val link: String? get() = (url ?: data ?: publicUrl)?.takeIf { it.startsWith("http") }
 }
 
 // ---- comunidades ----
@@ -157,7 +158,7 @@ class SocialRepository(private val client: ApiClient) {
     /** Publica no feed uma atividade já salva, com legenda e imagem (opcional). */
     suspend fun publish(activityId: String, caption: String, imageJpeg: ByteArray?): Result<Unit> {
         val url = imageJpeg?.let { bytes ->
-            api { client.api.uploadActivityImage(part(bytes, "atividade.jpg")) }.getOrNull()?.url
+            api { client.api.uploadActivityImage(part(bytes, "atividade.jpg")) }.getOrNull()?.link
         }
         return api { client.api.patchActivity(activityId, PatchActivityRequest(is_public = true, description = caption.trim(), map_image_url = url)) }.map { }
     }
@@ -169,9 +170,22 @@ class SocialRepository(private val client: ApiClient) {
 
     /** Envia a foto de perfil e grava no usuário. Devolve o usuário atualizado. */
     suspend fun setAvatar(jpeg: ByteArray): Result<User> {
-        val url = api { client.api.uploadAvatar(part(jpeg, "avatar.jpg")) }.getOrElse { return Result.failure(it) }.url
+        val url = api { client.api.uploadAvatar(part(jpeg, "avatar.jpg")) }.getOrElse { return Result.failure(it) }.link
             ?: return Result.failure(Exception("O servidor não guardou a foto. Tente de novo."))
         return api { client.api.editMe(ProfileEditRequest(avatar_url = url)) }.mapCatching { it.data ?: error("Resposta vazia") }
+    }
+
+    /** Guarda no R2 a foto do prato analisada pela IA. Devolve o link público. */
+    suspend fun uploadMealPhoto(jpeg: ByteArray): Result<String> =
+        api { client.api.uploadMealPhoto(part(jpeg, "prato.jpg")) }.mapCatching { it.link ?: error("Sem link") }
+
+    /** Guarda no R2 o vídeo da atividade e liga o link à atividade. */
+    suspend fun attachVideo(activityId: String, mp4: java.io.File): Result<String> {
+        val body = mp4.asRequestBody("video/mp4".toMediaType())
+        val filePart = okhttp3.MultipartBody.Part.createFormData("file", "atividade.mp4", body)
+        val url = api { client.api.uploadActivityVideo(filePart) }.getOrElse { return Result.failure(it) }.link
+            ?: return Result.failure(Exception("Sem link"))
+        return api { client.api.patchActivity(activityId, PatchActivityRequest(video_url = url)) }.map { url }
     }
 
     suspend fun setBio(bio: String): Result<User> =

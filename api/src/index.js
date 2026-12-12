@@ -101,6 +101,9 @@ app.use('/api/v1/exercises', apiLimiter, require('./routes/exercises'));
 app.use('/api/v1/videos', apiLimiter, require('./routes/videos'));
 app.use('/api/v1/sponsors', apiLimiter, require('./routes/sponsors'));
 app.use('/api/v1/upload', apiLimiter, require('./routes/upload'));
+// Arquivos do R2 entregues pela API (feed com muitas imagens e vídeo em pedaços: limite mais folgado)
+const mediaLimiter = rateLimit({ windowMs: 60 * 1000, max: 600, standardHeaders: true, legacyHeaders: false });
+app.use('/api/v1/media', mediaLimiter, require('./routes/media'));
 app.use('/api/v1/admin', apiLimiter, require('./routes/admin'));
 
 // Sentry deve capturar antes do errorHandler customizado

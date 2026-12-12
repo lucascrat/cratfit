@@ -1,59 +1,93 @@
 /**
- * R2 Native Cloudflare API Helper
- * Replaces legacy S3-compatible client with Bearer Token authentication.
+ * Cloudflare R2 pela API S3 (chave de acesso + chave secreta de um token R2).
+ *
+ * Tudo vai para UM bucket (R2_BUCKET), separado por pastas (avatars/, posts/,
+ * meals/, videos/...). O link devolvido é:
+ *   - R2_PUBLIC_URL/<chave>, se o bucket tiver endereço público (r2.dev ou domínio próprio);
+ *   - senão MEDIA_BASE_URL/<chave>: a própria API entrega o arquivo (routes/media.js).
  */
+const { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+
+const trim = (s) => (s || '').replace(/\/+$/, '');
 
 const getR2Config = () => ({
     accountId: process.env.R2_ACCOUNT_ID,
-    apiToken: process.env.R2_API_TOKEN,
-    publicUrl: process.env.R2_PUBLIC_URL
+    accessKeyId: process.env.R2_ACCESS_KEY_ID,
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+    bucket: process.env.R2_BUCKET || process.env.R2_BUCKET_NAME,
+    publicUrl: trim(process.env.R2_PUBLIC_URL),
+    mediaBaseUrl: trim(process.env.MEDIA_BASE_URL),
 });
 
-const putObject = async (bucket, key, buffer, contentType) => {
-    const { accountId, apiToken } = getR2Config();
-    if (!apiToken || !accountId) {
-        throw new Error('R2_API_TOKEN or R2_ACCOUNT_ID not configured');
-    }
-
-    const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${key}`;
-    
-    const response = await fetch(url, {
-        method: 'PUT',
-        headers: {
-            'Authorization': `Bearer ${apiToken}`,
-            'Content-Type': contentType || 'application/octet-stream'
-        },
-        body: buffer
-    });
-
-    if (!response.ok) {
-        const error = await response.json();
-        throw new Error(`R2 API Upload Error: ${JSON.stringify(error)}`);
-    }
-
-    return response.json();
+const isConfigured = () => {
+    const c = getR2Config();
+    return Boolean(c.accountId && c.accessKeyId && c.secretAccessKey && c.bucket && (c.publicUrl || c.mediaBaseUrl));
 };
 
-const deleteObject = async (bucket, key) => {
-    const { accountId, apiToken } = getR2Config();
-    if (!apiToken || !accountId) return;
+let cached = null;
+const client = () => {
+    const c = getR2Config();
+    const sig = `${c.accountId}|${c.accessKeyId}`;
+    if (!cached || cached.sig !== sig) {
+        cached = {
+            sig,
+            s3: new S3Client({
+                region: 'auto',
+                endpoint: `https://${c.accountId}.r2.cloudflarestorage.com`,
+                credentials: { accessKeyId: c.accessKeyId, secretAccessKey: c.secretAccessKey },
+            }),
+        };
+    }
+    return cached.s3;
+};
 
-    const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${bucket}/objects/${key}`;
-    
-    await fetch(url, {
-        method: 'DELETE',
-        headers: {
-            'Authorization': `Bearer ${apiToken}`
-        }
-    });
+// Cada segmento da chave é codificado no link, as barras das pastas ficam.
+const encodeKey = (key) => key.split('/').map(encodeURIComponent).join('/');
 
+const putObject = async (key, buffer, contentType) => {
+    if (!isConfigured()) throw new Error('R2 not configured');
+    await client().send(new PutObjectCommand({
+        Bucket: getR2Config().bucket,
+        Key: key,
+        Body: buffer,
+        ContentType: contentType || 'application/octet-stream',
+        CacheControl: 'public, max-age=31536000, immutable', // chaves são únicas: nunca mudam
+    }));
     return true;
 };
 
-const getPublicUrl = (key) => {
-    const base = process.env.R2_PUBLIC_URL;
-    if (!base) return null;
-    return `${base}/${key}`;
+const deleteObject = async (key) => {
+    if (!isConfigured()) return false;
+    await client().send(new DeleteObjectCommand({ Bucket: getR2Config().bucket, Key: key }));
+    return true;
 };
 
-module.exports = { putObject, deleteObject, getPublicUrl };
+/** Lê um objeto (com Range opcional, para vídeo). Devolve a resposta do S3 (Body é um stream). */
+const getObject = async (key, range) => {
+    if (!isConfigured()) throw new Error('R2 not configured');
+    return client().send(new GetObjectCommand({ Bucket: getR2Config().bucket, Key: key, Range: range || undefined }));
+};
+
+const baseUrl = () => {
+    const c = getR2Config();
+    return c.publicUrl || c.mediaBaseUrl || null;
+};
+
+const getPublicUrl = (key) => {
+    const base = baseUrl();
+    return base ? `${base}/${encodeKey(key)}` : null;
+};
+
+/** Chave do objeto a partir de um link nosso (público ou da API), para apagar o arquivo. */
+const keyFromPublicUrl = (url) => {
+    if (typeof url !== 'string') return null;
+    const c = getR2Config();
+    for (const base of [c.publicUrl, c.mediaBaseUrl]) {
+        if (base && url.startsWith(base + '/')) {
+            return url.slice(base.length + 1).split('/').map(decodeURIComponent).join('/');
+        }
+    }
+    return null;
+};
+
+module.exports = { putObject, deleteObject, getObject, getPublicUrl, keyFromPublicUrl, isConfigured, encodeKey };

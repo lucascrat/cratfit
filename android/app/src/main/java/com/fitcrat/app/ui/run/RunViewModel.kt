@@ -72,7 +72,7 @@ class RunViewModel(
     data class VideoUi(val progress: Float? = null, val file: java.io.File? = null, val error: String? = null)
 
     /** Última atividade salva, para gerar o vídeo depois de salvar. */
-    data class LastRun(val input: com.fitcrat.app.video.VideoInput, val shot: com.fitcrat.app.video.MapShot?)
+    data class LastRun(val input: com.fitcrat.app.video.VideoInput, val shot: com.fitcrat.app.video.MapShot?, val activityId: String? = null)
 
     private val _video = MutableStateFlow(VideoUi())
     val video = _video.asStateFlow()
@@ -96,7 +96,13 @@ class RunViewModel(
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                     com.fitcrat.app.video.RunVideoMaker.render(appContext, input, shot) { p -> _video.value = VideoUi(progress = p) }
                 }
-            }.onSuccess { _video.value = VideoUi(file = it) }
+            }.onSuccess { file ->
+                _video.value = VideoUi(file = file)
+                // guarda uma cópia no R2, ligada à atividade (em segundo plano; falha não atrapalha)
+                _lastRun.value?.activityId?.let { id ->
+                    viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { social.attachVideo(id, file) }
+                }
+            }
                 .onFailure { e ->
                     _video.value = if (e is kotlinx.coroutines.CancellationException) VideoUi()
                     else VideoUi(error = "Não foi possível criar o vídeo neste aparelho (${e.message ?: e.javaClass.simpleName}).")
@@ -193,7 +199,7 @@ class RunViewModel(
         viewModelScope.launch {
             _saving.value = true
             when (val r = repo.save(req)) {
-                is SaveResult.Sent -> { r.id?.let { _postOffer.value = PostOffer(it, forVideo.input, shot) }; _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
+                is SaveResult.Sent -> { r.id?.let { _postOffer.value = PostOffer(it, forVideo.input, shot) }; _lastRun.value = forVideo.copy(activityId = r.id); _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
                 SaveResult.Queued -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
                 is SaveResult.Failed -> _message.value = "Não foi possível salvar: ${r.message}"
             }

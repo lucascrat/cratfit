@@ -31,6 +31,7 @@ data class MealItemDto(
     @Serializable(with = FlexDoubleSerializer::class) val fiber_g: Double? = null,
     val portion_desc: String? = null,
     val food_id: String? = null,
+    val image_url: String? = null,
 )
 
 @Serializable
@@ -71,6 +72,8 @@ data class MealItemRequest(
     val portion: String? = null,
     val fiber: Double? = null,
     val food_id: String? = null,
+    /** Link da foto do prato no R2 (análise por foto). */
+    val image_url: String? = null,
 )
 
 @Serializable

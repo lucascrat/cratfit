@@ -116,6 +116,14 @@ interface FitcratApi {
     @POST("upload/activity-image")
     suspend fun uploadActivityImage(@Part file: okhttp3.MultipartBody.Part): retrofit2.Response<UploadResponse>
 
+    @Multipart
+    @POST("upload/meal-photo")
+    suspend fun uploadMealPhoto(@Part file: okhttp3.MultipartBody.Part): retrofit2.Response<UploadResponse>
+
+    @Multipart
+    @POST("upload/activity-video")
+    suspend fun uploadActivityVideo(@Part file: okhttp3.MultipartBody.Part): retrofit2.Response<UploadResponse>
+
     @POST("activities/{id}/like")
     suspend fun like(@Path("id") id: String): retrofit2.Response<Envelope<LikeResult>>
 

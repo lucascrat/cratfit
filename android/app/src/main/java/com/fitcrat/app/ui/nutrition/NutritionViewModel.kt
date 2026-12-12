@@ -160,7 +160,11 @@ class NutritionViewModel(
 
     private val _ai = MutableStateFlow(AiUi())
     val ai: StateFlow<AiUi> = _ai.asStateFlow()
-    fun clearAi() { voice.stop(); _ai.value = AiUi() }
+    fun clearAi() { voice.stop(); photoUpload?.cancel(); photoUpload = null; _ai.value = AiUi() }
+
+    /** Envio da foto do prato ao R2, em paralelo com a análise; o link vai junto ao adicionar. */
+    private var photoUpload: kotlinx.coroutines.Deferred<String?>? = null
+    private val social get() = (appContext as FitCratApp).container.social
 
     private val voice get() = (appContext as FitCratApp).container.voice
 
@@ -189,6 +193,11 @@ class NutritionViewModel(
                 _ai.value = AiUi(error = "Não foi possível ler a foto.")
                 return@launch
             }
+            photoUpload?.cancel()
+            photoUpload = viewModelScope.async(Dispatchers.IO) {
+                val jpeg = android.util.Base64.decode(b64, android.util.Base64.NO_WRAP)
+                social.uploadMealPhoto(jpeg).getOrNull()
+            }
             repo.analyzeImage(b64)
                 .onSuccess { _ai.value = AiUi(result = it, photo = uri); narrate(it) }
                 .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise", photo = uri) }
@@ -196,11 +205,18 @@ class NutritionViewModel(
     }
 
     fun addAnalysis(mealName: String, items: List<AnalysisItem>, onDone: () -> Unit) {
-        if (items.isEmpty()) return
-        val requests = items.map {
-            MealItemRequest(it.name, it.calories, it.protein, it.carbs, it.fats, it.portion, it.fiber.takeIf { f -> f > 0 })
+        if (items.isEmpty() || _saving.value) return
+        val upload = photoUpload
+        viewModelScope.launch {
+            // espera o envio da foto por no máximo 8 s; sem ela, a refeição é salva do mesmo jeito
+            _saving.value = true // mostra "salvando" enquanto a foto termina de subir
+            val imageUrl = upload?.let { kotlinx.coroutines.withTimeoutOrNull(8_000) { it.await() } }
+            _saving.value = false
+            val requests = items.map {
+                MealItemRequest(it.name, it.calories, it.protein, it.carbs, it.fats, it.portion, it.fiber.takeIf { f -> f > 0 }, image_url = imageUrl)
+            }
+            log(mealName, requests) { clearAi(); onDone() }
         }
-        log(mealName, requests) { clearAi(); onDone() }
     }
 
     // ---- adicionar / remover ----
