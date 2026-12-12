@@ -39,18 +39,31 @@ object RunVideoMaker {
     @Volatile var encodeNs = 0L
     @Volatile var lastEncoder = ""
 
-    suspend fun render(context: Context, input: VideoInput, shot: MapShot?, onProgress: (Float) -> Unit): File {
+    suspend fun render(
+        context: Context, input: VideoInput, shot: MapShot?,
+        options: VideoOptions = VideoOptions(effect = VideoEffect.Classic),
+        onProgress: (Float) -> Unit,
+    ): File {
         val dir = File(context.cacheDir, "videos").apply { mkdirs() }
         // limpa vídeos antigos (mais de 1 dia) do cache
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() }
-        val file = File(dir, "fitcrat_${System.currentTimeMillis()}.mp4")
+        val stamp = System.currentTimeMillis()
+        val file = File(dir, "fitcrat_$stamp.mp4")
 
         val plan = VideoPlan(input, FPS)
-        val renderer = FrameRenderer(plan, shot)
-        val frame = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val classic = options.effect == VideoEffect.Classic
+        val w = if (classic) W else options.format.width
+        val h = if (classic) H else options.format.height
+        val renderer: VideoFrameRenderer =
+            if (classic) FrameRenderer(plan, shot)
+            else CinematicRenderer(plan, shot, options.effect, w, h, options.routeColor)
+        val music = options.music
+        val share = if (music != null) 0.9f else 1f
+        val frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(frame)
+        val raw = if (music != null) File(dir, "raw_$stamp.mp4") else file
         // caminho rápido pela GPU; se o aparelho não suportar, converte na CPU
-        val encoder: FrameSink = runCatching { GlMp4Encoder(file, W, H, FPS) }.getOrElse { Mp4Encoder(file, W, H, FPS) }
+        val encoder: FrameSink = runCatching { GlMp4Encoder(raw, w, h, FPS) }.getOrElse { Mp4Encoder(raw, w, h, FPS) }
         lastEncoder = encoder.javaClass.simpleName
         drawNs = 0; encodeNs = 0
         try {
@@ -61,22 +74,39 @@ object RunVideoMaker {
                 val t1 = System.nanoTime()
                 encoder.addFrame(frame)
                 drawNs += t1 - t0; encodeNs += System.nanoTime() - t1
-                if (f % 5 == 0) onProgress(f.toFloat() / plan.totalFrames)
+                if (f % 5 == 0) onProgress(share * f / plan.totalFrames)
             }
             encoder.finish()
         } catch (e: Throwable) {
             encoder.release()
-            file.delete()
+            raw.delete()
             throw e
         } finally {
             frame.recycle()
+            (renderer as? CinematicRenderer)?.release()
+        }
+        if (music != null) {
+            try {
+                coroutineContext.ensureActive()
+                val pcm = MusicSynth.render(music, plan.totalFrames.toDouble() / FPS + 0.3)
+                onProgress(0.95f)
+                MusicMux.addMusic(raw, pcm, MusicSynth.SR, file)
+            } catch (e: Throwable) {
+                file.delete()
+                // sem música é melhor que sem vídeo: usa o vídeo mudo se a trilha falhar
+                if (e is kotlinx.coroutines.CancellationException) { raw.delete(); throw e }
+                android.util.Log.w("RunVideoMaker", "trilha falhou", e)
+                raw.renameTo(file)
+            } finally {
+                raw.delete()
+            }
         }
         onProgress(1f)
         return file
     }
 }
 
-private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) {
+private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : VideoFrameRenderer {
     private val input = plan.input
     private val W = RunVideoMaker.W
     private val H = RunVideoMaker.H
@@ -126,7 +156,7 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    fun draw(c: Canvas, frame: Int) {
+    override fun draw(c: Canvas, frame: Int) {
         val (phase, p) = plan.phaseAt(frame)
         val prog = plan.routeProgress(frame)
         val dist = plan.totalM * prog

@@ -415,62 +415,7 @@ private fun VideoDialogs(vm: RunViewModel) {
             confirmButton = { TextButton(onClick = vm::closeVideo) { Text("OK") } },
         )
     }
-    val file = v.file ?: return
-
-    var saved by remember(file) { mutableStateOf(false) }
-    fun save() = scope.launch {
-        VideoExport.saveToGallery(context, file)
-            .onSuccess { saved = true; vm.showMessage("Vídeo salvo na galeria (Filmes/FitCrat).") }
-            .onFailure { vm.showMessage("Não foi possível salvar: ${it.message}") }
-    }
-    val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) save() else vm.showMessage("Sem permissão para salvar na galeria.")
-    }
-
-    Dialog(onDismissRequest = vm::closeVideo, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = Color.Black) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Seu vídeo", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                    IconButton(onClick = vm::closeVideo) { Icon(Icons.Filled.Close, "Fechar", tint = Color.White) }
-                }
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    AndroidView(
-                        factory = { ctx ->
-                            VideoView(ctx).apply {
-                                setVideoURI(Uri.fromFile(file))
-                                setOnPreparedListener { mp -> mp.isLooping = true; start() }
-                            }
-                        },
-                        modifier = Modifier.fillMaxHeight().aspectRatio(9f / 16f),
-                    )
-                }
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ShareButton("WhatsApp", Icons.AutoMirrored.Filled.Send, Color(0xFF25D366), Modifier.weight(1f)) {
-                        if (!VideoExport.shareWhatsApp(context, file)) {
-                            vm.showMessage("WhatsApp não encontrado. Escolha outro app.")
-                            VideoExport.share(context, file)
-                        }
-                    }
-                    ShareButton(if (saved) "Salvo" else "Salvar", Icons.Filled.Download, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
-                        if (Build.VERSION.SDK_INT < 29) storage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else save()
-                    }
-                    ShareButton("Enviar", Icons.Filled.Share, Color(0xFF3A4A40), Modifier.weight(1f)) { VideoExport.share(context, file) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShareButton(label: String, icon: ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(18.dp), color = color, contentColor = Color.White, modifier = modifier) {
-        Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null)
-            Spacer(Modifier.height(4.dp))
-            Text(label, fontWeight = FontWeight.Bold)
-        }
-    }
+    v.file?.let { com.fitcrat.app.ui.components.VideoShareDialog(it, vm::closeVideo, vm::showMessage) }
 }
 
 /** Escolha da distância das parciais: atalhos comuns de treino + ajuste fino de 50 em 50 m. */

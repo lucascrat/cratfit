@@ -117,6 +117,8 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
     val snackbar = remember { SnackbarHostState() }
     var fullMap by remember { mutableStateOf(false) }
     val video by vm.video.collectAsStateWithLifecycle()
+    val shareImage by vm.shareImageFile.collectAsStateWithLifecycle()
+    var studio by remember { mutableStateOf(false) }
     val capture = remember { com.fitcrat.app.ui.run.MapCapture() }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -148,7 +150,7 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
                         onUnpublish = vm::unpublish,
                         onOpenFeed = onOpenFeed,
                         onImage = { scope.launch { vm.shareImage(context, capture.capture()) } },
-                        onVideo = { scope.launch { vm.makeVideo(context, capture.capture()) } },
+                        onVideo = { studio = true },
                     )
                 }
                 if (a.achievements.isNotEmpty()) item { AchievementsCard(a.achievements) }
@@ -174,6 +176,7 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
                     onClick = { fullMap = false }, shape = CircleShape, color = Color.White, shadowElevation = 4.dp,
                     modifier = Modifier.statusBarsPadding().padding(16.dp).size(44.dp),
                 ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, "Fechar mapa") } }
+                com.fitcrat.app.ui.run.MapStyleButton(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp))
             }
         }
     }
@@ -181,6 +184,13 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
     comments?.let { CommentsSheet(it, vm::sendComment, vm::closeComments, onOpenUser = { uid -> vm.closeComments(); onOpenUser(uid) }) }
     video.progress?.let { com.fitcrat.app.ui.components.VideoProgressDialog(it, vm::cancelVideo) }
     video.file?.let { com.fitcrat.app.ui.components.VideoShareDialog(it, vm::closeVideo, vm::showMessage) }
+    shareImage?.let { com.fitcrat.app.ui.components.ImageShareSheet(it, vm::closeShareImage, vm::showMessage) }
+    if (studio) ui.act?.let { a ->
+        com.fitcrat.app.ui.components.VideoStudioDialog(
+            a.route, a.title ?: "Minha atividade", onClose = { studio = false },
+            onCreate = { options, shot -> studio = false; vm.makeVideo(context, shot, options) },
+        )
+    }
 }
 
 @Composable
@@ -221,6 +231,7 @@ private fun MapCard(a: ActivityDetailDto, capture: com.fitcrat.app.ui.run.MapCap
         Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.92f), shadowElevation = 2.dp, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(38.dp)) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Fullscreen, "Ampliar mapa") }
         }
+        com.fitcrat.app.ui.run.MapStyleButton(Modifier.align(Alignment.TopStart).padding(10.dp))
     }
 }
 

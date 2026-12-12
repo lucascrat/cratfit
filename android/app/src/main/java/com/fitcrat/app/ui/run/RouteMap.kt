@@ -43,29 +43,32 @@ fun RouteView(
     capture: MapCapture? = null,
     /** Permite arrastar e dar zoom. Padrão: só quando não está acompanhando a gravação. */
     gestures: Boolean = !follow,
+    /** Margem (px) ao enquadrar a rota; o estúdio de vídeo usa mais, para sobrar mapa ao girar. */
+    fitPaddingPx: Int = 80,
 ) {
     if (!BuildConfig.MAPS_ENABLED) {
         RouteCanvas(route, modifier)
         return
     }
-    RouteMap(route, follow, modifier, bottomInset, capture, gestures)
+    RouteMap(route, follow, modifier, bottomInset, capture, gestures, fitPaddingPx)
 }
 
 @Composable
 @OptIn(com.google.maps.android.compose.MapsComposeExperimentalApi::class)
-private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier, bottomInset: androidx.compose.ui.unit.Dp, capture: MapCapture?, gestures: Boolean) {
+private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier, bottomInset: androidx.compose.ui.unit.Dp, capture: MapCapture?, gestures: Boolean, fitPaddingPx: Int) {
+    val style = MapStyles.current(androidx.compose.ui.platform.LocalContext.current)
     var hideRoute by remember { mutableStateOf(false) }
     val camera = rememberCameraPositionState()
     var loaded by remember { mutableStateOf(false) }
     val points = remember(route.size) { route.map { LatLng(it.lat, it.lng) } }
 
-    LaunchedEffect(loaded, points.size, follow) {
+    LaunchedEffect(loaded, points.size, follow, fitPaddingPx) {
         if (!loaded || points.isEmpty()) return@LaunchedEffect
         runCatching {
             if (follow || points.size < 2) {
                 camera.animate(CameraUpdateFactory.newLatLngZoom(points.last(), 17f))
             } else {
-                fitRoute(camera, points)
+                fitRoute(camera, points, fitPaddingPx)
             }
         }
     }
@@ -75,7 +78,7 @@ private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifie
         // os cartões cobrem a parte de baixo: centraliza a posição na área visível
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = bottomInset),
         cameraPositionState = camera,
-        properties = MapProperties(isMyLocationEnabled = false),
+        properties = MapProperties(isMyLocationEnabled = false, mapType = style.type, mapStyleOptions = style.options),
         uiSettings = MapUiSettings(
             zoomControlsEnabled = false,
             mapToolbarEnabled = false,
@@ -88,12 +91,12 @@ private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifie
         onMapLoaded = { loaded = true },
     ) {
         if (capture != null) {
-            com.google.maps.android.compose.MapEffect(capture, points.size) { map ->
+            com.google.maps.android.compose.MapEffect(capture, points.size, style) { map ->
                 capture.shooter = shooter@{
                     if (!loaded) return@shooter null
                     // esconde a rota (o vídeo desenha ela aos poucos), espera o mapa redesenhar e tira a foto
                     hideRoute = true
-                    kotlinx.coroutines.delay(600)
+                    kotlinx.coroutines.delay(if (style.type == com.google.maps.android.compose.MapType.NORMAL) 700 else 1200)
                     val bmp = kotlinx.coroutines.withTimeoutOrNull(4000) {
                         kotlinx.coroutines.suspendCancellableCoroutine<android.graphics.Bitmap?> { cont ->
                             map.snapshot { b -> if (cont.isActive) cont.resume(b) { } }
@@ -112,9 +115,9 @@ private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifie
     }
 }
 
-private suspend fun fitRoute(camera: CameraPositionState, points: List<LatLng>) {
+private suspend fun fitRoute(camera: CameraPositionState, points: List<LatLng>, padding: Int = 80) {
     val bounds = LatLngBounds.builder().apply { points.forEach { include(it) } }.build()
-    camera.animate(CameraUpdateFactory.newLatLngBounds(bounds, 80))
+    camera.animate(CameraUpdateFactory.newLatLngBounds(bounds, padding))
 }
 
 /** Permite à tela pedir uma foto do mapa enquadrando a rota (para o vídeo). Sem Google Maps, fica nula. */

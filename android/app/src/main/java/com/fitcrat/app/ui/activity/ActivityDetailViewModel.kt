@@ -100,6 +100,10 @@ class ActivityDetailViewModel(
             calories = a.calories ?: 0, elevationGainM = a.elevationM,
             splits = _ui.value.splits.filter { it.meters >= splitM - 1 }.map { it.sec },
             splitDistanceM = splitM, route = a.route,
+            dateLabel = runCatching {
+                java.time.OffsetDateTime.parse(a.created_at).atZoneSameInstant(java.time.ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMM", java.util.Locale("pt", "BR")))
+            }.getOrNull(),
         )
     }
 
@@ -108,14 +112,20 @@ class ActivityDetailViewModel(
         runCatching { com.fitcrat.app.video.PostImage.jpeg(com.fitcrat.app.video.PostImage.render(videoInput(a), shot)) }.getOrNull()
     }
 
+    private val _shareImage = MutableStateFlow<java.io.File?>(null)
+    val shareImageFile: StateFlow<java.io.File?> = _shareImage.asStateFlow()
+
     fun shareImage(context: android.content.Context, shot: com.fitcrat.app.video.MapShot?) {
         val a = _ui.value.act ?: return
         viewModelScope.launch {
             val jpeg = postJpeg(a, shot) ?: run { _message.value = "Não foi possível criar a imagem."; return@launch }
-            runCatching { com.fitcrat.app.video.VideoExport.shareImage(context, jpeg) }
-                .onFailure { _message.value = "Não foi possível compartilhar: ${it.message}" }
+            runCatching { com.fitcrat.app.video.VideoExport.imageFile(context, jpeg) }
+                .onSuccess { _shareImage.value = it }
+                .onFailure { _message.value = "Não foi possível criar a imagem: ${it.message}" }
         }
     }
+
+    fun closeShareImage() { _shareImage.value = null }
 
     /** O dono posta no feed da comunidade (imagem do mapa + legenda atual). */
     fun postToFeed(shot: com.fitcrat.app.video.MapShot?) {
@@ -142,7 +152,7 @@ class ActivityDetailViewModel(
         }
     }
 
-    fun makeVideo(context: android.content.Context, shot: com.fitcrat.app.video.MapShot?) {
+    fun makeVideo(context: android.content.Context, shot: com.fitcrat.app.video.MapShot?, options: com.fitcrat.app.video.VideoOptions = com.fitcrat.app.video.VideoOptions()) {
         val a = _ui.value.act ?: return
         if (_video.value.progress != null) return
         if (a.route.size < 2) { _message.value = "A rota é curta demais para gerar um vídeo."; return }
@@ -150,7 +160,7 @@ class ActivityDetailViewModel(
             _video.value = VideoState(progress = 0f)
             runCatching {
                 withContext(Dispatchers.Default) {
-                    com.fitcrat.app.video.RunVideoMaker.render(context.applicationContext, videoInput(a), shot) { p -> _video.value = VideoState(progress = p) }
+                    com.fitcrat.app.video.RunVideoMaker.render(context.applicationContext, videoInput(a), shot, options) { p -> _video.value = VideoState(progress = p) }
                 }
             }.onSuccess { file ->
                 _video.value = VideoState(file = file)

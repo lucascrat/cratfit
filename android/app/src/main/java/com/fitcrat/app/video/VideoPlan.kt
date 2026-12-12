@@ -15,6 +15,8 @@ data class VideoInput(
     val splits: List<Int>,
     val splitDistanceM: Int,
     val route: List<RoutePoint>,
+    /** Ex.: "11 de dez." (aparece na abertura do vídeo). */
+    val dateLabel: String? = null,
 )
 
 /**
