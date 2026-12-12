@@ -24,6 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Share
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
@@ -104,13 +109,17 @@ private fun whenText(iso: String?): String = runCatching {
 }.getOrDefault("")
 
 @Composable
-fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) -> Unit) {
+fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) -> Unit, onOpenFeed: () -> Unit = {}) {
     val vm: ActivityDetailViewModel = viewModel(key = "activity-$id", factory = ActivityDetailViewModel.factory(id))
     val ui by vm.ui.collectAsStateWithLifecycle()
     val comments by vm.comments.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var fullMap by remember { mutableStateOf(false) }
+    val video by vm.video.collectAsStateWithLifecycle()
+    val capture = remember { com.fitcrat.app.ui.run.MapCapture() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.clearMessage() } }
 
     Box(Modifier.fillMaxSize()) {
@@ -129,9 +138,19 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
             ) {
                 item { TopBar(onBack) }
                 item { Header(a, onOpenUser) }
-                if (a.route.size >= 2) item { MapCard(a, onExpand = { fullMap = true }) }
+                if (a.route.size >= 2) item { MapCard(a, capture, onExpand = { fullMap = true }) }
                 item { StatsGrid(a) }
                 item { SocialBar(a, vm::toggleLike, vm::openComments) }
+                item {
+                    ShareActions(
+                        a, ui.posting, making = video.progress != null,
+                        onPost = { scope.launch { vm.postToFeed(capture.capture()) } },
+                        onUnpublish = vm::unpublish,
+                        onOpenFeed = onOpenFeed,
+                        onImage = { scope.launch { vm.shareImage(context, capture.capture()) } },
+                        onVideo = { scope.launch { vm.makeVideo(context, capture.capture()) } },
+                    )
+                }
                 if (a.achievements.isNotEmpty()) item { AchievementsCard(a.achievements) }
                 if (a.is_mine || !a.ai_analysis.isNullOrBlank()) item {
                     CratiCard(a.ai_analysis, a.is_mine, ui.analyzing, ui.analysisError, onAnalyze = { vm.analyze() }, onRefresh = { vm.analyze(refresh = true) })
@@ -160,6 +179,8 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
     }
 
     comments?.let { CommentsSheet(it, vm::sendComment, vm::closeComments, onOpenUser = { uid -> vm.closeComments(); onOpenUser(uid) }) }
+    video.progress?.let { com.fitcrat.app.ui.components.VideoProgressDialog(it, vm::cancelVideo) }
+    video.file?.let { com.fitcrat.app.ui.components.VideoShareDialog(it, vm::closeVideo, vm::showMessage) }
 }
 
 @Composable
@@ -192,9 +213,9 @@ private fun Header(a: ActivityDetailDto, onOpenUser: (String) -> Unit) {
 }
 
 @Composable
-private fun MapCard(a: ActivityDetailDto, onExpand: () -> Unit) {
+private fun MapCard(a: ActivityDetailDto, capture: com.fitcrat.app.ui.run.MapCapture, onExpand: () -> Unit) {
     Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(260.dp).clip(RoundedCornerShape(22.dp))) {
-        RouteView(a.route, follow = false, modifier = Modifier.fillMaxSize(), gestures = false)
+        RouteView(a.route, follow = false, modifier = Modifier.fillMaxSize(), capture = capture, gestures = false)
         // por cima do mapa: deixa a lista rolar e abre o mapa grande ao tocar
         Box(Modifier.fillMaxSize().clickable(onClick = onExpand))
         Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.92f), shadowElevation = 2.dp, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(38.dp)) {
@@ -260,6 +281,63 @@ private fun SocialBar(a: ActivityDetailDto, onLike: () -> Unit, onComments: () -
             if (a.comments_count == 1) "1 comentário" else "${a.comments_count} comentários",
             fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onComments),
         )
+    }
+}
+
+/**
+ * Ações da atividade: postar no feed (ou ver/tirar do feed), compartilhar a imagem e
+ * exportar o vídeo. Quem não é o dono só compartilha a imagem.
+ */
+@Composable
+private fun ShareActions(
+    a: ActivityDetailDto, posting: Boolean, making: Boolean,
+    onPost: () -> Unit, onUnpublish: () -> Unit, onOpenFeed: () -> Unit,
+    onImage: () -> Unit, onVideo: () -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (a.is_mine) {
+            if (!a.is_public) {
+                Button(onClick = onPost, enabled = !posting, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(16.dp)) {
+                    if (posting) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                    else { Icon(Icons.Filled.Public, null); Spacer(Modifier.width(8.dp)); Text("Postar no feed", fontWeight = FontWeight.Bold) }
+                }
+            } else {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Postada no feed", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onOpenFeed) { Text("Ver no feed", fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = onUnpublish) { Text("Tirar", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                }
+                // post antigo sem imagem: oferece pôr a imagem do mapa
+                if (a.map_image_url.isNullOrBlank() && a.route.size >= 2) {
+                    TextButton(onClick = onPost, enabled = !posting) {
+                        if (posting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        else Text("Pôr a imagem do mapa no post do feed")
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ActionChip("Compartilhar", Icons.Filled.Share, Modifier.weight(1f), onClick = onImage)
+            if (a.route.size >= 2) ActionChip(if (making) "Gerando…" else "Vídeo", Icons.Filled.Movie, Modifier.weight(1f), enabled = !making, onClick = onVideo)
+        }
+    }
+}
+
+@Composable
+private fun ActionChip(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp, modifier = modifier.height(48.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

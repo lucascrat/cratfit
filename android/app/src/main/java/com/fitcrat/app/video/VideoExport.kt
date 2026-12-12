@@ -44,6 +44,22 @@ object VideoExport {
         context.startActivity(Intent.createChooser(sendIntent(context, file), "Compartilhar vídeo"))
     }
 
+    /** Compartilha a imagem do post (JPEG) pela lista de apps do sistema. Chamar fora da main thread para gravar. */
+    suspend fun shareImage(context: Context, jpeg: ByteArray) {
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "images").apply { mkdirs() }
+            dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() }
+            File(dir, "fitcrat_${System.currentTimeMillis()}.jpg").apply { writeBytes(jpeg) }
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_STREAM, uri(context, file))
+            putExtra(Intent.EXTRA_TEXT, "Minha atividade no FitCrat 💪")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(send, "Compartilhar atividade").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** Copia para a galeria em Filmes/FitCrat. No Android 9 ou anterior precisa da permissão de armazenamento. */
     suspend fun saveToGallery(context: Context, file: File): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {

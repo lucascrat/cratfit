@@ -32,6 +32,7 @@ data class DetailUi(
     val analyzing: Boolean = false,
     val analysisError: String? = null,
     val uploadingPhotos: Boolean = false,
+    val posting: Boolean = false,
 )
 
 class ActivityDetailViewModel(
@@ -80,6 +81,93 @@ class ActivityDetailViewModel(
                 .onFailure { e -> _ui.update { it.copy(analyzing = false, analysisError = e.message) } }
         }
     }
+
+    // ---- postar, imagem e vídeo ----
+
+    data class VideoState(val progress: Float? = null, val file: java.io.File? = null)
+
+    private val _video = MutableStateFlow(VideoState())
+    val video: StateFlow<VideoState> = _video.asStateFlow()
+    private var videoJob: kotlinx.coroutines.Job? = null
+
+    /** Dados para a imagem e o vídeo: os mesmos números da tela, parciais pelo tempo do cronômetro. */
+    private fun videoInput(a: ActivityDetailDto): com.fitcrat.app.video.VideoInput {
+        val splitM = if (a.type == "cycling") 5000 else 1000
+        return com.fitcrat.app.video.VideoInput(
+            type = a.type, title = a.title ?: com.fitcrat.app.nutrition.SocialMath.typeLabel(a.type),
+            distanceM = a.distanceM, elapsedSec = a.duration_seconds.toLong(),
+            averagePaceSecPerKm = com.fitcrat.app.run.RunMath.averagePace(a.duration_seconds.toLong(), a.distanceM),
+            calories = a.calories ?: 0, elevationGainM = a.elevationM,
+            splits = _ui.value.splits.filter { it.meters >= splitM - 1 }.map { it.sec },
+            splitDistanceM = splitM, route = a.route,
+        )
+    }
+
+    /** Imagem do post (mapa + números), a mesma que vai para o feed. */
+    private suspend fun postJpeg(a: ActivityDetailDto, shot: com.fitcrat.app.video.MapShot?): ByteArray? = withContext(Dispatchers.Default) {
+        runCatching { com.fitcrat.app.video.PostImage.jpeg(com.fitcrat.app.video.PostImage.render(videoInput(a), shot)) }.getOrNull()
+    }
+
+    fun shareImage(context: android.content.Context, shot: com.fitcrat.app.video.MapShot?) {
+        val a = _ui.value.act ?: return
+        viewModelScope.launch {
+            val jpeg = postJpeg(a, shot) ?: run { _message.value = "Não foi possível criar a imagem."; return@launch }
+            runCatching { com.fitcrat.app.video.VideoExport.shareImage(context, jpeg) }
+                .onFailure { _message.value = "Não foi possível compartilhar: ${it.message}" }
+        }
+    }
+
+    /** O dono posta no feed da comunidade (imagem do mapa + legenda atual). */
+    fun postToFeed(shot: com.fitcrat.app.video.MapShot?) {
+        val a = _ui.value.act ?: return
+        if (!a.is_mine || _ui.value.posting) return
+        viewModelScope.launch {
+            _ui.update { it.copy(posting = true) }
+            // mantém a imagem que já existe; só gera uma nova se não houver
+            val jpeg = if (a.map_image_url.isNullOrBlank()) postJpeg(a, shot) else null
+            social.publish(id, a.description.orEmpty(), jpeg)
+                .onSuccess { _message.value = "Postado no feed da comunidade! 🎉"; load() }
+                .onFailure { e -> _message.value = "Não foi possível postar: ${e.message}" }
+            _ui.update { it.copy(posting = false) }
+        }
+    }
+
+    fun unpublish() {
+        val a = _ui.value.act ?: return
+        if (!a.is_mine) return
+        viewModelScope.launch {
+            social.unpublish(id)
+                .onSuccess { _ui.update { s -> s.copy(act = s.act?.copy(is_public = false)) }; _message.value = "Tirado do feed. Só você vê esta atividade." }
+                .onFailure { e -> _message.value = e.message }
+        }
+    }
+
+    fun makeVideo(context: android.content.Context, shot: com.fitcrat.app.video.MapShot?) {
+        val a = _ui.value.act ?: return
+        if (_video.value.progress != null) return
+        if (a.route.size < 2) { _message.value = "A rota é curta demais para gerar um vídeo."; return }
+        videoJob = viewModelScope.launch {
+            _video.value = VideoState(progress = 0f)
+            runCatching {
+                withContext(Dispatchers.Default) {
+                    com.fitcrat.app.video.RunVideoMaker.render(context.applicationContext, videoInput(a), shot) { p -> _video.value = VideoState(progress = p) }
+                }
+            }.onSuccess { file ->
+                _video.value = VideoState(file = file)
+                // o dono guarda uma cópia no R2 (aparece no carrossel do feed); falha não atrapalha
+                if (a.is_mine && a.video_url.isNullOrBlank()) launch(Dispatchers.IO) {
+                    social.attachVideo(id, file).onSuccess { url -> _ui.update { s -> s.copy(act = s.act?.copy(video_url = url)) } }
+                }
+            }.onFailure { e ->
+                _video.value = VideoState()
+                if (e !is kotlinx.coroutines.CancellationException) _message.value = "Não foi possível criar o vídeo (${e.message ?: e.javaClass.simpleName})."
+            }
+        }
+    }
+
+    fun cancelVideo() { videoJob?.cancel(); _video.value = VideoState() }
+    fun closeVideo() { _video.value = VideoState() }
+    fun showMessage(m: String) { _message.value = m }
 
     // ---- fotos do carrossel (só o dono) ----
 

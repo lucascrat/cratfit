@@ -112,6 +112,7 @@ import android.widget.VideoView
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.rememberCoroutineScope
@@ -131,7 +132,7 @@ private val Warn = Color(0xFFF59E0B)
 private val Stop = Color(0xFFDC2626)
 
 @Composable
-fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) -> Unit = {}, vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
+fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) -> Unit = {}, onOpenFeed: () -> Unit = {}, vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -160,7 +161,7 @@ fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) ->
             label = "run-phase",
         ) { target ->
             when (target) {
-                0 -> IdleContent(vm, onOpenProgress, onOpenActivity)
+                0 -> IdleContent(vm, onOpenProgress, onOpenActivity, onOpenFeed)
                 1 -> ActiveContent(state, vm)
                 else -> ReviewContent(state, vm)
             }
@@ -182,7 +183,7 @@ private fun typeIcon(type: String): ImageVector = when (type) {
 // ================================================================ início: esporte, ajustes, recordes, histórico
 
 @Composable
-private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOpenActivity: (String) -> Unit) {
+private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOpenActivity: (String) -> Unit, onOpenFeed: () -> Unit) {
     val type by vm.selectedType.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -217,6 +218,17 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
                 Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                     Text("Gravar", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
                     Text("Nova atividade", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+                // atalho para o feed da comunidade (onde as atividades postadas aparecem)
+                Surface(
+                    onClick = onOpenFeed, shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Feed", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

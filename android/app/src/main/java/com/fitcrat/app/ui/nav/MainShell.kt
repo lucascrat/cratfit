@@ -123,11 +123,14 @@ fun MainShell(user: User, onLogout: () -> Unit) {
             }
             composable("activity/{id}") { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
-                com.fitcrat.app.ui.activity.ActivityDetailScreen(id, onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") })
+                com.fitcrat.app.ui.activity.ActivityDetailScreen(
+                    id, onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") },
+                    onOpenFeed = { nav.navigate("social") { launchSingleTop = true } },
+                )
             }
             composable("fasting") { FastingScreen(onBack = { nav.popBackStack() }) }
             composable("personal") { PersonalScreen(onBack = { nav.popBackStack() }) }
-            composable(Tab.Run.route) { RunScreen(onOpenProgress = { nav.navigate("progress/$it") }, onOpenActivity = openActivity) }
+            composable(Tab.Run.route) { RunScreen(onOpenProgress = { nav.navigate("progress/$it") }, onOpenActivity = openActivity, onOpenFeed = { nav.navigate("social") { launchSingleTop = true } }) }
             composable("progress/{type}") { entry ->
                 com.fitcrat.app.ui.progress.ProgressScreen(entry.arguments?.getString("type") ?: "running", onBack = { nav.popBackStack() }, onOpenActivity = openActivity)
             }
