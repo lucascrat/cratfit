@@ -33,6 +33,8 @@ class AuthRepository(private val client: ApiClient, private val tokens: TokenSto
         } else Result.failure(Exception(client.errorMessage(resp)))
     } catch (_: IOException) {
         Result.failure(Exception("Sem conexão com o servidor."))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
@@ -63,6 +65,8 @@ class AuthRepository(private val client: ApiClient, private val tokens: TokenSto
         }
     } catch (_: IOException) {
         Result.failure(Exception("Sem conexão com o servidor. Verifique sua internet."))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }

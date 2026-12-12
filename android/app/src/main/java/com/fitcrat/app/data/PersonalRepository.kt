@@ -1,4 +1,4 @@
-﻿package com.fitcrat.app.data
+package com.fitcrat.app.data
 
 import kotlinx.serialization.Serializable
 import java.io.IOException
@@ -20,6 +20,8 @@ class PersonalRepository(private val client: ApiClient) {
         if (r.isSuccessful && reply != null) Result.success(reply) else Result.failure(Exception(client.errorMessage(r)))
     } catch (_: IOException) {
         Result.failure(Exception("Sem conexão com o servidor."))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }

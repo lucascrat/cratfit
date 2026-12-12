@@ -51,6 +51,8 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
     } catch (_: IOException) {
         pending.add(req)
         SaveResult.Queued
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         SaveResult.Failed(e.message ?: "Erro inesperado")
     }
@@ -79,6 +81,8 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
         else Result.failure(Exception(client.errorMessage(resp)))
     } catch (_: IOException) {
         Result.failure(Exception("Sem conexão"))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
@@ -90,6 +94,8 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
         else Result.failure(Exception(client.errorMessage(resp)))
     } catch (_: IOException) {
         Result.failure(Exception("Sem conexão"))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
@@ -108,6 +114,8 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
         else Result.failure(Exception(client.errorMessage(resp)))
     } catch (_: IOException) {
         Result.failure(Exception("Sem conexão"))
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
