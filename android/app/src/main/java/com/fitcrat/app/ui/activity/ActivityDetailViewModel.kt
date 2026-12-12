@@ -1,0 +1,135 @@
+package com.fitcrat.app.ui.activity
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.fitcrat.app.FitCratApp
+import com.fitcrat.app.data.ActivityDetailDto
+import com.fitcrat.app.data.ActivityRepository
+import com.fitcrat.app.data.FeedItemDto
+import com.fitcrat.app.data.SocialRepository
+import com.fitcrat.app.run.ActivityMath
+import com.fitcrat.app.run.SeriesPoint
+import com.fitcrat.app.run.SplitRow
+import com.fitcrat.app.ui.social.CommentsUi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class DetailUi(
+    val loading: Boolean = true,
+    val error: String? = null,
+    val act: ActivityDetailDto? = null,
+    val splits: List<SplitRow> = emptyList(),
+    val pace: List<SeriesPoint> = emptyList(),
+    val elevation: List<SeriesPoint> = emptyList(),
+    val analyzing: Boolean = false,
+    val analysisError: String? = null,
+)
+
+class ActivityDetailViewModel(
+    private val id: String,
+    private val repo: ActivityRepository,
+    private val social: SocialRepository,
+) : ViewModel() {
+
+    private val _ui = MutableStateFlow(DetailUi())
+    val ui: StateFlow<DetailUi> = _ui.asStateFlow()
+
+    private val _comments = MutableStateFlow<CommentsUi?>(null)
+    val comments: StateFlow<CommentsUi?> = _comments.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+    fun clearMessage() { _message.value = null }
+
+    init { load() }
+
+    fun load() {
+        viewModelScope.launch {
+            _ui.update { it.copy(loading = true, error = null) }
+            repo.detail(id)
+                .onSuccess { a ->
+                    // parciais e gráficos saem da rota; contas fora da thread da tela
+                    val (splits, pace, elev) = withContext(Dispatchers.Default) {
+                        val r = a.route
+                        val splitM = if (a.type == "cycling") 5000.0 else 1000.0
+                        Triple(ActivityMath.splits(r, splitM), ActivityMath.paceSeries(r), ActivityMath.elevationSeries(r))
+                    }
+                    _ui.update { it.copy(loading = false, act = a, splits = splits, pace = pace, elevation = elev) }
+                }
+                .onFailure { e -> _ui.update { it.copy(loading = false, error = e.message) } }
+        }
+    }
+
+    fun analyze(refresh: Boolean = false) {
+        if (_ui.value.analyzing) return
+        viewModelScope.launch {
+            _ui.update { it.copy(analyzing = true, analysisError = null) }
+            repo.analysis(id, refresh)
+                .onSuccess { text -> _ui.update { s -> s.copy(analyzing = false, act = s.act?.copy(ai_analysis = text)) } }
+                .onFailure { e -> _ui.update { it.copy(analyzing = false, analysisError = e.message) } }
+        }
+    }
+
+    fun toggleLike() {
+        val a = _ui.value.act ?: return
+        val liked = !a.liked_by_me
+        setLike(liked)
+        viewModelScope.launch {
+            social.toggleLike(id)
+                .onSuccess { setLike(it) }
+                .onFailure { e -> setLike(a.liked_by_me); _message.value = e.message }
+        }
+    }
+
+    private fun setLike(liked: Boolean) = _ui.update { s ->
+        val a = s.act ?: return@update s
+        if (a.liked_by_me == liked) s
+        else s.copy(act = a.copy(liked_by_me = liked, likes_count = (a.likes_count + if (liked) 1 else -1).coerceAtLeast(0)))
+    }
+
+    private fun asFeedItem(a: ActivityDetailDto) = FeedItemDto(id = a.id, user_id = a.user_id, user_name = a.user_name, title = a.title, type = a.type)
+
+    fun openComments() {
+        val a = _ui.value.act ?: return
+        _comments.value = CommentsUi(asFeedItem(a))
+        viewModelScope.launch {
+            social.comments(id)
+                .onSuccess { l -> _comments.update { it?.copy(items = l, loading = false) } }
+                .onFailure { e -> _comments.value = null; _message.value = e.message }
+        }
+    }
+
+    fun closeComments() { _comments.value = null }
+
+    fun sendComment(text: String) {
+        val c = _comments.value ?: return
+        if (text.isBlank() || c.sending) return
+        _comments.value = c.copy(sending = true)
+        viewModelScope.launch {
+            social.addComment(id, text.trim())
+                .onSuccess {
+                    social.comments(id).onSuccess { l -> _comments.update { it?.copy(items = l) } }
+                    _ui.update { s -> s.copy(act = s.act?.let { it.copy(comments_count = it.comments_count + 1) }) }
+                }
+                .onFailure { e -> _message.value = e.message }
+            _comments.update { it?.copy(sending = false) }
+        }
+    }
+
+    companion object {
+        fun factory(id: String) = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as FitCratApp
+                ActivityDetailViewModel(id, app.container.activities, app.container.social)
+            }
+        }
+    }
+}

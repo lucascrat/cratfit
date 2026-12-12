@@ -131,7 +131,7 @@ private val Warn = Color(0xFFF59E0B)
 private val Stop = Color(0xFFDC2626)
 
 @Composable
-fun RunScreen(onOpenProgress: (String) -> Unit = {}, vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
+fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) -> Unit = {}, vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -160,7 +160,7 @@ fun RunScreen(onOpenProgress: (String) -> Unit = {}, vm: RunViewModel = viewMode
             label = "run-phase",
         ) { target ->
             when (target) {
-                0 -> IdleContent(vm, onOpenProgress)
+                0 -> IdleContent(vm, onOpenProgress, onOpenActivity)
                 1 -> ActiveContent(state, vm)
                 else -> ReviewContent(state, vm)
             }
@@ -182,7 +182,7 @@ private fun typeIcon(type: String): ImageVector = when (type) {
 // ================================================================ início: esporte, ajustes, recordes, histórico
 
 @Composable
-private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit) {
+private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOpenActivity: (String) -> Unit) {
     val type by vm.selectedType.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -282,7 +282,7 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit) {
         if (runs.isEmpty() && !loading) {
             item { Text("Nenhuma atividade ainda. Bora começar!", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        items(runs, key = { it.id }) { HistoryItem(it) }
+        items(runs, key = { it.id }) { HistoryItem(it) { onOpenActivity(it.id) } }
     }
 }
 
@@ -566,8 +566,8 @@ private fun RecordsSection(type: String, r: TypeRecords?) {
 }
 
 @Composable
-private fun HistoryItem(a: ActivityDto) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+private fun HistoryItem(a: ActivityDto, onClick: () -> Unit) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),

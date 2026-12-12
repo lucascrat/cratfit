@@ -5,6 +5,7 @@ const { requireAuth, optionalAuth } = require('../middleware/auth');
 const router = Router();
 const { FEED_COLS } = require('./users');
 const { TYPES_WITH_EFFORTS, sanitizeEfforts, computeEfforts } = require('../services/bestEfforts');
+const { achievements, generateAnalysis } = require('../services/activityAnalysis');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -140,14 +141,70 @@ router.get('/range', requireAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+// GET /activities/:id/detail — página da atividade: números, rota, mídia, autor, curtidas,
+// conquistas (posição dos melhores esforços até aquele dia) e a análise do Crati já gerada.
+router.get('/:id/detail', optionalAuth, async (req, res, next) => {
+    try {
+        if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
+        const me = req.user?.id || null;
+        const r = await query(
+            `SELECT a.id, a.user_id, a.title, a.type, a.distance_km, a.duration_seconds, a.pace, a.calories,
+                    a.elevation_gain_m, a.route_data, a.map_image_url, a.video_url, a.is_public, a.description,
+                    a.effort_level, a.notes, a.created_at, COALESCE(a.best_efforts, '{}'::jsonb) AS best_efforts,
+                    a.ai_analysis, u.name AS user_name, u.avatar_url AS user_avatar_url,
+                    (SELECT COUNT(*) FROM activity_likes l WHERE l.activity_id = a.id)::int AS likes_count,
+                    (SELECT COUNT(*) FROM activity_comments c WHERE c.activity_id = a.id)::int AS comments_count,
+                    EXISTS (SELECT 1 FROM activity_likes l WHERE l.activity_id = a.id AND l.user_id = $2) AS liked_by_me
+             FROM activities a JOIN users u ON u.id = a.user_id
+             WHERE a.id = $1`,
+            [req.params.id, me]
+        );
+        const act = r.rows[0];
+        if (!act || (!act.is_public && act.user_id !== me)) return res.status(404).json({ error: 'Activity not found' });
+        const isMine = act.user_id === me;
+        if (!isMine) act.notes = null; // anotações são só do dono
+        act.is_mine = isMine;
+        act.achievements = await achievements(act);
+        res.json({ data: act, error: null });
+    } catch (err) { next(err); }
+});
+
+// POST /activities/:id/analysis[?refresh=1] — o dono pede a análise do Crati (fica guardada)
+const analysisLimiter = require('express-rate-limit')({
+    windowMs: 60 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false,
+    keyGenerator: (req) => req.user?.id || 'anon',
+    message: { error: 'Limite de análises por hora atingido. Tente mais tarde.' },
+});
+router.post('/:id/analysis', requireAuth, analysisLimiter, async (req, res, next) => {
+    try {
+        if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
+        const r = await query(
+            `SELECT a.*, COALESCE(a.best_efforts, '{}'::jsonb) AS best_efforts, u.name AS user_name
+             FROM activities a JOIN users u ON u.id = a.user_id WHERE a.id = $1 AND a.user_id = $2`,
+            [req.params.id, req.user.id]
+        );
+        const act = r.rows[0];
+        if (!act) return res.status(404).json({ error: 'Activity not found' });
+        if (act.ai_analysis && req.query.refresh !== '1') return res.json({ data: { analysis: act.ai_analysis }, error: null });
+        const text = await generateAnalysis(act, await achievements(act), (act.user_name || '').split(' ')[0]);
+        await query('UPDATE activities SET ai_analysis = $2, ai_analysis_at = NOW() WHERE id = $1', [act.id, text]);
+        res.json({ data: { analysis: text }, error: null });
+    } catch (err) {
+        if (err.status) return res.status(err.status).json({ error: err.message });
+        next(err);
+    }
+});
+
 // GET /activities/:id
 router.get('/:id', optionalAuth, async (req, res, next) => {
     try {
+        if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
         const result = await query('SELECT * FROM activities WHERE id = $1', [req.params.id]);
         if (!result.rows[0]) return res.status(404).json({ error: 'Activity not found' });
         const act = result.rows[0];
         if (!act.is_public && act.user_id !== req.user?.id) return res.status(404).json({ error: 'Activity not found' });
-        res.json({ data: result.rows[0], error: null });
+        if (act.user_id !== req.user?.id) act.notes = null;
+        res.json({ data: act, error: null });
     } catch (err) { next(err); }
 });
 

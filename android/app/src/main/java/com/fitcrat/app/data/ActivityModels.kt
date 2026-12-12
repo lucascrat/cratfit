@@ -32,6 +32,49 @@ data class CreateActivityRequest(
     val best_efforts: Map<String, Int>? = null,
 )
 
+/** Uma conquista da atividade: posição (1 = recorde) do melhor esforço numa distância, até aquele dia. */
+@Serializable
+data class AchievementDto(val effort: String, val sec: Int, val rank: Int)
+
+/** GET /activities/{id}/detail: tudo da página da atividade. */
+@Serializable
+data class ActivityDetailDto(
+    val id: String,
+    val user_id: String? = null,
+    val user_name: String? = null,
+    val user_avatar_url: String? = null,
+    val title: String? = null,
+    val type: String = "running",
+    val distance_km: JsonPrimitive? = null,
+    val duration_seconds: Int = 0,
+    val pace: String? = null,
+    val calories: Int? = null,
+    val elevation_gain_m: JsonPrimitive? = null,
+    val route_data: List<RoutePointDto>? = null,
+    val map_image_url: String? = null,
+    val video_url: String? = null,
+    val is_public: Boolean = true,
+    val description: String? = null,
+    val effort_level: Int? = null,
+    val notes: String? = null,
+    val created_at: String? = null,
+    val best_efforts: Map<String, Int>? = null,
+    val ai_analysis: String? = null,
+    val likes_count: Int = 0,
+    val comments_count: Int = 0,
+    val liked_by_me: Boolean = false,
+    val is_mine: Boolean = false,
+    val achievements: List<AchievementDto> = emptyList(),
+) {
+    val distanceM: Double get() = (distance_km?.content?.toDoubleOrNull() ?: 0.0) * 1000
+    val elevationM: Double get() = elevation_gain_m?.content?.toDoubleOrNull() ?: 0.0
+    val route: List<com.fitcrat.app.run.RoutePoint>
+        get() = route_data.orEmpty().map { com.fitcrat.app.run.RoutePoint(it.lat, it.lng, it.timestamp, it.speed, it.altitude, elapsedMs = it.elapsedMs) }
+}
+
+@Serializable
+data class ActivityAnalysisDto(val analysis: String)
+
 /** Atividade resumida de GET /activities/stats (sem a rota), para a tela de Progresso. */
 @Serializable
 data class StatsActivityDto(

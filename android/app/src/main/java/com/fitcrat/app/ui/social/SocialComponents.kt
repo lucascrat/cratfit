@@ -123,6 +123,8 @@ fun PostCard(
     onFollow: (() -> Unit)?,
     onShare: () -> Unit,
     onDelete: (() -> Unit)? = null,
+    /** Abre a página da atividade (mapa, parciais, conquistas). */
+    onOpen: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val burst = remember { Animatable(0f) }
@@ -205,10 +207,20 @@ fun PostCard(
                 append(a.title ?: SocialMath.typeLabel(a.type))
             })
             a.description?.takeIf { it.isNotBlank() }?.let { Text(it, maxLines = 4, overflow = TextOverflow.Ellipsis) }
-            Text(
-                listOfNotNull(distanceText(a), durationText(a.duration_seconds), a.calories.takeIf { it > 0 }?.let { "$it kcal" }).joinToString(" • "),
-                color = Green, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
-            )
+            Row(
+                Modifier.then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier).padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    listOfNotNull(distanceText(a), durationText(a.duration_seconds), a.calories.takeIf { it > 0 }?.let { "$it kcal" }).joinToString(" • "),
+                    color = Green, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (onOpen != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Text("Ver atividade ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             if (a.comments > 0) {
                 Text(
                     if (a.comments == 1) "Ver 1 comentário" else "Ver todos os ${a.comments} comentários",

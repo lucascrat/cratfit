@@ -78,6 +78,7 @@ import com.fitcrat.app.data.PersonDto
 fun SocialScreen(
     onBack: () -> Unit,
     onOpenUser: (String) -> Unit = {},
+    onOpenActivity: (String) -> Unit = {},
     vm: SocialViewModel = viewModel(factory = SocialViewModel.Factory),
 ) {
     var tab by rememberSaveable { mutableStateOf(0) }
@@ -104,8 +105,8 @@ fun SocialScreen(
                 }
             }
             when (tab) {
-                0 -> FeedList(vm, following = false, onOpenUser = onOpenUser)
-                1 -> FeedList(vm, following = true, onOpenUser = onOpenUser)
+                0 -> FeedList(vm, following = false, onOpenUser = onOpenUser, onOpenActivity = onOpenActivity)
+                1 -> FeedList(vm, following = true, onOpenUser = onOpenUser, onOpenActivity = onOpenActivity)
                 2 -> CommunitiesTab(vm)
                 else -> EventsTab(vm)
             }
@@ -143,7 +144,7 @@ fun sharePost(context: android.content.Context, a: FeedItemDto) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FeedList(vm: SocialViewModel, following: Boolean, onOpenUser: (String) -> Unit) {
+private fun FeedList(vm: SocialViewModel, following: Boolean, onOpenUser: (String) -> Unit, onOpenActivity: (String) -> Unit) {
     val s by (if (following) vm.following else vm.forYou).collectAsStateWithLifecycle()
     val suggested by vm.suggested.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -180,6 +181,7 @@ private fun FeedList(vm: SocialViewModel, following: Boolean, onOpenUser: (Strin
                         onFollow = item.user_id?.let { id -> { vm.toggleFollow(id) } },
                         onShare = { sharePost(context, item) },
                         onDelete = { vm.unpublish(item) },
+                        onOpen = { onOpenActivity(item.id) },
                     )
                 }
                 if (s.loadingMore) item("mais") { Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }

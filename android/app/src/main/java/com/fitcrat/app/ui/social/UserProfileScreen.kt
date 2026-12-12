@@ -76,7 +76,7 @@ import java.util.Locale
 /** Perfil de um atleta (ou o meu): foto, números, seguir e a grade de atividades postadas. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -> Unit) {
+fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -> Unit, onOpenActivity: (String) -> Unit = {}) {
     val vm: UserProfileViewModel = viewModel(key = "user-$userId", factory = UserProfileViewModel.factory(userId))
     val ui by vm.ui.collectAsStateWithLifecycle()
     val people by vm.people.collectAsStateWithLifecycle()
@@ -183,6 +183,7 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
                             onFollow = null,
                             onShare = { sharePost(context, p) },
                             onDelete = { openPost = null; vm.unpublish(p) },
+                            onOpen = { openPost = null; onOpenActivity(p.id) },
                         )
                     }
                 }

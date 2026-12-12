@@ -61,6 +61,33 @@ function computeEfforts(route) {
     return out;
 }
 
+/** Tempo (s) de cada km completo da rota, mais o trecho final se tiver 100 m ou mais. */
+function kmSplits(route) {
+    const pts = (Array.isArray(route) ? route : [])
+        .filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Number.isFinite(p.timestamp));
+    if (pts.length < 2) return [];
+    const t0 = pts[0].timestamp;
+    const t = (p) => (p.elapsedMs != null ? p.elapsedMs : p.timestamp - t0) / 1000;
+    const out = [];
+    let dist = 0;
+    let lastMarkT = 0;
+    for (let k = 1; k < pts.length; k++) {
+        const d = haversineM(pts[k - 1].lat, pts[k - 1].lng, pts[k].lat, pts[k].lng);
+        const before = dist;
+        dist += d;
+        while (dist >= (out.length + 1) * 1000) {
+            const mark = (out.length + 1) * 1000;
+            const frac = d > 0 ? (mark - before) / d : 1;
+            const atT = t(pts[k - 1]) + frac * (t(pts[k]) - t(pts[k - 1]));
+            out.push({ m: 1000, sec: Math.max(1, Math.round(atT - lastMarkT)) });
+            lastMarkT = atT;
+        }
+    }
+    const rest = dist - out.length * 1000;
+    if (rest >= 100) out.push({ m: Math.round(rest), sec: Math.max(1, Math.round(t(pts[pts.length - 1]) - lastMarkT)) });
+    return out;
+}
+
 /** Valida o que o app manda: só chaves conhecidas e segundos plausíveis. */
 function sanitizeEfforts(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
@@ -99,4 +126,4 @@ async function backfillBestEfforts({ batch = 50, maxBatches = 200 } = {}) {
     return done;
 }
 
-module.exports = { EFFORTS, TYPES_WITH_EFFORTS, bestEffortSec, computeEfforts, sanitizeEfforts, backfillBestEfforts };
+module.exports = { EFFORTS, TYPES_WITH_EFFORTS, bestEffortSec, computeEfforts, kmSplits, sanitizeEfforts, backfillBestEfforts };

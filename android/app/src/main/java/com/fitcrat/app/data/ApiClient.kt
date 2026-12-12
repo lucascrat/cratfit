@@ -45,6 +45,12 @@ interface FitcratApi {
     @GET("activities/mine")
     suspend fun myActivities(@Query("limit") limit: Int = 20): retrofit2.Response<Envelope<List<ActivityDto>>>
 
+    @GET("activities/{id}/detail")
+    suspend fun activityDetail(@Path("id") id: String): retrofit2.Response<Envelope<ActivityDetailDto>>
+
+    @POST("activities/{id}/analysis")
+    suspend fun activityAnalysis(@Path("id") id: String, @Query("refresh") refresh: Int? = null): retrofit2.Response<Envelope<ActivityAnalysisDto>>
+
     @GET("activities/stats")
     suspend fun activityStats(@Query("type") type: String): retrofit2.Response<Envelope<List<StatsActivityDto>>>
 

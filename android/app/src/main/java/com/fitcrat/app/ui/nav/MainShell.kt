@@ -115,16 +115,21 @@ fun MainShell(user: User, onLogout: () -> Unit) {
                     },
                 )
             }
-            composable("social") { SocialScreen(onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") }) }
+            val openActivity: (String) -> Unit = { nav.navigate("activity/$it") }
+            composable("social") { SocialScreen(onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") }, onOpenActivity = openActivity) }
             composable("user/{id}") { entry ->
                 val id = entry.arguments?.getString("id").orEmpty()
-                com.fitcrat.app.ui.social.UserProfileScreen(id, onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") })
+                com.fitcrat.app.ui.social.UserProfileScreen(id, onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") }, onOpenActivity = openActivity)
+            }
+            composable("activity/{id}") { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                com.fitcrat.app.ui.activity.ActivityDetailScreen(id, onBack = { nav.popBackStack() }, onOpenUser = { nav.navigate("user/$it") })
             }
             composable("fasting") { FastingScreen(onBack = { nav.popBackStack() }) }
             composable("personal") { PersonalScreen(onBack = { nav.popBackStack() }) }
-            composable(Tab.Run.route) { RunScreen(onOpenProgress = { nav.navigate("progress/$it") }) }
+            composable(Tab.Run.route) { RunScreen(onOpenProgress = { nav.navigate("progress/$it") }, onOpenActivity = openActivity) }
             composable("progress/{type}") { entry ->
-                com.fitcrat.app.ui.progress.ProgressScreen(entry.arguments?.getString("type") ?: "running", onBack = { nav.popBackStack() })
+                com.fitcrat.app.ui.progress.ProgressScreen(entry.arguments?.getString("type") ?: "running", onBack = { nav.popBackStack() }, onOpenActivity = openActivity)
             }
             composable(Tab.Nutrition.route) { NutritionScreen() }
             composable(Tab.Gym.route) { GymScreen() }

@@ -82,7 +82,7 @@ private fun typeLabel(t: String) = when (t) { "walking" -> "Caminhada"; "cycling
 private fun plural(n: Int, one: String, many: String) = if (n == 1) "$n $one" else "$n $many"
 
 @Composable
-fun ProgressScreen(initialType: String, onBack: () -> Unit) {
+fun ProgressScreen(initialType: String, onBack: () -> Unit, onOpenActivity: (String) -> Unit = {}) {
     val vm: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(initialType))
     val ui by vm.ui.collectAsStateWithLifecycle()
     val today = remember { LocalDate.now() }
@@ -140,7 +140,7 @@ fun ProgressScreen(initialType: String, onBack: () -> Unit) {
 
         if (ui.type != "cycling") {
             item { PredictionsCard(predictions) }
-            item { BestMarksCard(marks, loading = ui.loading) }
+            item { BestMarksCard(marks, loading = ui.loading, onOpenActivity) }
         }
     }
 
@@ -424,7 +424,7 @@ private fun DeltaChip(deltaSec: Int) {
 }
 
 @Composable
-private fun BestMarksCard(marks: List<Pair<Effort, List<Mark>>>, loading: Boolean) {
+private fun BestMarksCard(marks: List<Pair<Effort, List<Mark>>>, loading: Boolean, onOpenActivity: (String) -> Unit) {
     val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", PtBr)
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -442,7 +442,7 @@ private fun BestMarksCard(marks: List<Pair<Effort, List<Mark>>>, loading: Boolea
             Text(effort.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             top.forEachIndexed { i, m ->
                 Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { onOpenActivity(m.activityId) }, verticalAlignment = Alignment.CenterVertically) {
                     Medal(i + 1)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {

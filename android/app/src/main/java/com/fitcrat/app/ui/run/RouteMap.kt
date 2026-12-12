@@ -41,17 +41,19 @@ fun RouteView(
     modifier: Modifier = Modifier,
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
     capture: MapCapture? = null,
+    /** Permite arrastar e dar zoom. Padrão: só quando não está acompanhando a gravação. */
+    gestures: Boolean = !follow,
 ) {
     if (!BuildConfig.MAPS_ENABLED) {
         RouteCanvas(route, modifier)
         return
     }
-    RouteMap(route, follow, modifier, bottomInset, capture)
+    RouteMap(route, follow, modifier, bottomInset, capture, gestures)
 }
 
 @Composable
 @OptIn(com.google.maps.android.compose.MapsComposeExperimentalApi::class)
-private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier, bottomInset: androidx.compose.ui.unit.Dp, capture: MapCapture?) {
+private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifier, bottomInset: androidx.compose.ui.unit.Dp, capture: MapCapture?, gestures: Boolean) {
     var hideRoute by remember { mutableStateOf(false) }
     val camera = rememberCameraPositionState()
     var loaded by remember { mutableStateOf(false) }
@@ -78,8 +80,10 @@ private fun RouteMap(route: List<RoutePoint>, follow: Boolean, modifier: Modifie
             zoomControlsEnabled = false,
             mapToolbarEnabled = false,
             myLocationButtonEnabled = false,
-            scrollGesturesEnabled = !follow,
-            zoomGesturesEnabled = !follow,
+            scrollGesturesEnabled = gestures,
+            zoomGesturesEnabled = gestures,
+            rotationGesturesEnabled = gestures,
+            tiltGesturesEnabled = gestures,
         ),
         onMapLoaded = { loaded = true },
     ) {

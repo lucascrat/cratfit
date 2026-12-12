@@ -83,6 +83,23 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
         Result.failure(Exception(e.message ?: "Erro inesperado"))
     }
 
+    private suspend fun <T> call(block: suspend () -> retrofit2.Response<Envelope<T>>): Result<T> = try {
+        val resp = block()
+        val data = resp.body()?.data
+        if (resp.isSuccessful && data != null) Result.success(data)
+        else Result.failure(Exception(client.errorMessage(resp)))
+    } catch (_: IOException) {
+        Result.failure(Exception("Sem conexão"))
+    } catch (e: Exception) {
+        Result.failure(Exception(e.message ?: "Erro inesperado"))
+    }
+
+    suspend fun detail(id: String): Result<ActivityDetailDto> = call { client.api.activityDetail(id) }
+
+    /** Análise do Crati (gera na primeira vez; refresh = gerar de novo). */
+    suspend fun analysis(id: String, refresh: Boolean = false): Result<String> =
+        call { client.api.activityAnalysis(id, if (refresh) 1 else null) }.map { it.analysis }
+
     /** Histórico enxuto de um tipo (corrida, caminhada, ciclismo) para a tela de Progresso. */
     suspend fun stats(type: String): Result<List<com.fitcrat.app.run.StatActivity>> = try {
         val resp = client.api.activityStats(type)
