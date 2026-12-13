@@ -169,4 +169,42 @@ router.get('/muscle-groups', requireAdmin, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+// ==================== MODERAÇÃO E PRIVACIDADE ====================
+router.get('/reports', requireAdmin, async (req, res, next) => {
+    try {
+        const r = await query(
+            `SELECT rp.*, COALESCE(c.content, a.description, a.title, u.name) AS preview
+             FROM reports rp
+             LEFT JOIN activity_comments c ON rp.target_type = 'comment' AND c.id::text = rp.target_id
+             LEFT JOIN activities a ON rp.target_type = 'post' AND a.id::text = rp.target_id
+             LEFT JOIN users u ON rp.target_type = 'user' AND u.id::text = rp.target_id
+             WHERE rp.status = 'open' ORDER BY rp.created_at LIMIT 200`
+        );
+        res.json({ data: r.rows, error: null });
+    } catch (err) { next(err); }
+});
+
+// POST /admin/reports/:id/resolve { action: 'remove' | 'dismiss' }
+router.post('/reports/:id/resolve', requireAdmin, async (req, res, next) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const remove = req.body?.action === 'remove';
+        if (!id || (!remove && req.body?.action !== 'dismiss')) return res.status(400).json({ error: 'Pedido inválido' });
+        const r = await query('SELECT target_type, target_id FROM reports WHERE id = $1', [id]);
+        if (!r.rows[0]) return res.status(404).json({ error: 'Denúncia não encontrada' });
+        const { target_type: type, target_id: target } = r.rows[0];
+        if (remove) await require('../services/moderation').hide(type, target);
+        await query('UPDATE reports SET status = $3 WHERE target_type = $1 AND target_id = $2', [type, target, remove ? 'removed' : 'dismissed']);
+        res.json({ data: { resolved: true }, error: null });
+    } catch (err) { next(err); }
+});
+
+// Pedidos de exclusão de conta feitos pelo site
+router.get('/deletion-requests', requireAdmin, async (req, res, next) => {
+    try {
+        const r = await query(`SELECT * FROM deletion_requests WHERE status = 'open' ORDER BY created_at LIMIT 200`);
+        res.json({ data: r.rows, error: null });
+    } catch (err) { next(err); }
+});
+
 module.exports = router;

@@ -136,6 +136,7 @@ fun PostCard(
     val burst = remember { Animatable(0f) }
     val heart = remember { Animatable(1f) }
     var menu by remember { mutableStateOf(false) }
+    if (a.user_id != null && a.user_id in com.fitcrat.app.ui.safety.BlockedUsers.ids) return
 
     fun likeWithBounce() {
         onLike()
@@ -162,6 +163,7 @@ fun PostCard(
                     }
                 }
             }
+            if (!isMine) com.fitcrat.app.ui.safety.SafetyMenu("post", a.id, a.user_id, a.user_name)
         }
 
         // imagem, fotos e vídeo em carrossel (toque duplo curte com coração explodindo)
@@ -343,15 +345,18 @@ fun CommentsSheet(c: CommentsUi, onSend: (String) -> Unit, onClose: () -> Unit, 
 
 @Composable
 private fun CommentRow(m: CommentDto, onOpenUser: (String) -> Unit) {
+    if (m.users?.id != null && m.users.id in com.fitcrat.app.ui.safety.BlockedUsers.ids) return
+    val myId = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.fitcrat.app.FitCratApp).container.auth.user.value?.id
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Avatar(m.users?.avatar_url, m.users?.name, 36.dp, Modifier.clickable { m.users?.id?.let(onOpenUser) })
         Spacer(Modifier.width(10.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.users?.name ?: "Atleta") }
                 withStyle(SpanStyle(color = Color(0xFF5C6F63), fontSize = 12.sp)) { append("  " + SocialMath.ago(m.created_at)) }
             })
             Text(m.content)
         }
+        if (m.users?.id != myId) com.fitcrat.app.ui.safety.SafetyMenu("comment", m.id, m.users?.id, m.users?.name, Modifier.size(32.dp))
     }
 }

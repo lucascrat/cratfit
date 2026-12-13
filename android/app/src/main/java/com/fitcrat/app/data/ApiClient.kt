@@ -191,6 +191,16 @@ interface FitcratApi {
     @POST("nutrition/analyze/image")
     suspend fun analyzeImage(@Body body: AnalyzeImageRequest): retrofit2.Response<Envelope<AnalysisDto>>
 
+    // ---- segurança: denunciar, bloquear e excluir conta ----
+    @POST("safety/report")
+    suspend fun report(@Body body: ReportRequest): retrofit2.Response<Envelope<JsonElement>>
+
+    @POST("safety/block/{id}")
+    suspend fun block(@Path("id") id: String): retrofit2.Response<Envelope<BlockResult>>
+
+    @POST("users/me/delete")
+    suspend fun deleteAccount(@Body body: DeleteAccountRequest): retrofit2.Response<Envelope<JsonElement>>
+
     // ---- freemium: moedas e assinatura ----
     @GET("wallet")
     suspend fun wallet(): retrofit2.Response<Envelope<WalletDto>>

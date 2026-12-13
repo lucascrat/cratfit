@@ -113,5 +113,6 @@ fun LoginScreen(vm: AuthViewModel) {
         TextButton(onClick = vm::toggleMode) {
             Text(if (state.registerMode) "Já tenho conta" else "Criar uma conta")
         }
+        com.fitcrat.app.ui.safety.TermsNotice()
     }
 }

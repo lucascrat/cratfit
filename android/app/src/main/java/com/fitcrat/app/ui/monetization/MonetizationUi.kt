@@ -161,6 +161,10 @@ fun PrivacyLinks() {
             val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/privacidade"
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }) { Text("Política de privacidade") }
+        TextButton(onClick = {
+            val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/termos"
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        }) { Text("Termos de uso") }
         if (com.fitcrat.app.monetization.RewardedAds.needsPrivacyOptions(context)) {
             TextButton(onClick = { context.findActivity()?.let(com.fitcrat.app.monetization.RewardedAds::showPrivacyOptions) }) {
                 Text("Opções de privacidade dos anúncios")

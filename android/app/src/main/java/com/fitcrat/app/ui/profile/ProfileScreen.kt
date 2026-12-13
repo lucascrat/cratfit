@@ -94,6 +94,7 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, onOpenPublic: () -> Unit = {
 
             OutlinedButton(onClick = onLogout, Modifier.fillMaxWidth()) { Text("Sair da conta") }
             com.fitcrat.app.ui.monetization.PrivacyLinks()
+            com.fitcrat.app.ui.safety.DeleteAccountButton(onDeleted = onLogout)
             Spacer(Modifier.height(8.dp))
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))

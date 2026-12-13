@@ -90,4 +90,15 @@ const keyFromPublicUrl = (url) => {
     return null;
 };
 
-module.exports = { putObject, deleteObject, getObject, getPublicUrl, keyFromPublicUrl, isConfigured, encodeKey };
+/** Apaga todos os objetos de uma pasta (usado ao excluir a conta). */
+const deletePrefix = async (prefix, ListCommand) => {
+    if (!isConfigured()) return;
+    let token;
+    do {
+        const page = await client().send(new ListCommand({ Bucket: getR2Config().bucket, Prefix: prefix, ContinuationToken: token }));
+        for (const obj of page.Contents || []) await deleteObject(obj.Key);
+        token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+};
+
+module.exports = { deletePrefix, putObject, deleteObject, getObject, getPublicUrl, keyFromPublicUrl, isConfigured, encodeKey };

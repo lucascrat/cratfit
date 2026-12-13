@@ -72,6 +72,7 @@ data class PublicUserDto(
     @Serializable(with = FlexDoubleSerializer::class) val posts_km: Double? = null,
     val is_following: Boolean = false,
     val is_me: Boolean = false,
+    val is_blocked: Boolean = false,
 ) {
     val followers: Int get() = followers_count?.toInt() ?: 0
     val followingN: Int get() = following_count?.toInt() ?: 0

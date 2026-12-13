@@ -406,7 +406,10 @@ private fun CratiCard(text: String?, mine: Boolean, loading: Boolean, error: Str
                         Spacer(Modifier.width(10.dp))
                         Text("O Crati está analisando seu treino…", color = Color.White)
                     }
-                    text != null -> Text(text, color = Color.White, style = MaterialTheme.typography.bodyMedium, lineHeight = 21.sp)
+                    text != null -> Column {
+                        Text(text, color = Color.White, style = MaterialTheme.typography.bodyMedium, lineHeight = 21.sp)
+                        if (mine) com.fitcrat.app.ui.safety.ReportAiLink("activity_analysis", text)
+                    }
                     else -> {
                         Text("Peça ao Crati uma análise desta atividade: o que foi bom, o que observar e uma dica para o próximo treino.",
                             color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)

@@ -3,7 +3,7 @@ const { query } = require('../config/database');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 
 const router = Router();
-const { FEED_COLS } = require('./users');
+const { FEED_COLS, notBlocked } = require('./users');
 const { TYPES_WITH_EFFORTS, sanitizeEfforts, computeEfforts } = require('../services/bestEfforts');
 const { achievements, attachAchievements, generateAnalysis } = require('../services/activityAnalysis');
 const { keyFromPublicUrl } = require('../config/r2api');
@@ -30,7 +30,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Atividade visível ao usuário (pública ou dele). Null se não existir, for privada de outro ou o id for inválido. */
 async function visibleActivity(id, userId) {
     if (!UUID_RE.test(id)) return null;
-    const r = await query('SELECT user_id, is_public FROM activities WHERE id = $1', [id]);
+    const r = await query(
+        `SELECT a.user_id, a.is_public FROM activities a WHERE a.id = $1 AND ${notBlocked('a.user_id', '$2')}`,
+        [id, userId || null]
+    );
     const a = r.rows[0];
     return a && (a.is_public || a.user_id === userId) ? a : null;
 }
@@ -103,6 +106,7 @@ router.get('/feed', optionalAuth, async (req, res, next) => {
                     EXISTS (SELECT 1 FROM user_follows uf WHERE uf.follower_id = $2::uuid AND uf.following_id = f.user_id) AS author_followed
              FROM feed_activities f
              WHERE ($3::timestamptz IS NULL OR f.created_at < $3::timestamptz)
+               AND ${notBlocked('f.user_id', '$2')}
                ${following ? 'AND (f.user_id = $2::uuid OR f.user_id IN (SELECT following_id FROM user_follows WHERE follower_id = $2::uuid))' : ''}
              ORDER BY f.created_at DESC LIMIT $1`,
             [limit, me, before]
@@ -130,6 +134,10 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
             if (!cur.rows[0]) return res.status(404).json({ error: 'Activity not found' });
             oldPhotos = cur.rows[0].photo_urls || [];
             updates.photo_urls = JSON.stringify(photos);
+        }
+        if (updates.is_public === true) {
+            const m = await query('SELECT moderated FROM activities WHERE id = $1', [req.params.id]);
+            if (m.rows[0]?.moderated) return res.status(403).json({ error: 'Esta publicação foi removida pela moderação.' });
         }
         if (Object.keys(updates).length === 0) return res.status(400).json({ error: 'Nada para atualizar' });
 
@@ -288,9 +296,9 @@ router.get('/:id/comments', optionalAuth, async (req, res, next) => {
             `SELECT ac.*, u.id as user_id, u.name, u.avatar_url
              FROM activity_comments ac
              JOIN users u ON u.id = ac.user_id
-             WHERE ac.activity_id = $1
+             WHERE ac.activity_id = $1 AND NOT ac.moderated AND ${notBlocked('ac.user_id', '$2')}
              ORDER BY ac.created_at ASC`,
-            [req.params.id]
+            [req.params.id, req.user?.id || null]
         );
 
         // Transform to match Supabase nested format

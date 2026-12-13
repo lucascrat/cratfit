@@ -112,8 +112,10 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
                         // capa verde com a foto sobreposta
                         Box(Modifier.fillMaxWidth().height(150.dp)) {
                             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0F2A1C), Color(0xFF16A34A)))))
-                            Row(Modifier.statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = Color.White) }
+                                Spacer(Modifier.weight(1f))
+                                if (!u.is_me) com.fitcrat.app.ui.safety.SafetyMenu("user", u.id, u.id, u.name, tint = Color.White, blocked = u.is_blocked)
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).offset(y = (-48).dp), verticalAlignment = Alignment.Bottom) {

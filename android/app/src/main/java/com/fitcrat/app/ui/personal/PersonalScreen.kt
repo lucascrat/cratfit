@@ -79,7 +79,12 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
 
         LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Bubble(GREETING, mine = false) }
-            itemsIndexed(ui.messages) { _, m -> Bubble(m.content, mine = m.role == "user") }
+            itemsIndexed(ui.messages) { _, m ->
+                Column(Modifier.fillMaxWidth()) {
+                    Bubble(m.content, mine = m.role == "user")
+                    if (m.role != "user") com.fitcrat.app.ui.safety.ReportAiLink("personal_chat", m.content)
+                }
+            }
             if (ui.messages.isEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

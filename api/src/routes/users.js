@@ -14,6 +14,10 @@ const FEED_COLS = `f.id, f.user_id, f.title, f.type, f.distance_km, f.duration_s
     (SELECT COALESCE(a2.best_efforts, '{}'::jsonb) FROM activities a2 WHERE a2.id = f.id) AS best_efforts,
     f.user_name, f.user_avatar_url, f.user_level, f.likes_count, f.comments_count`;
 
+/** SQL: esconde quem foi bloqueado por mim (ou me bloqueou). Com visitante (null) não filtra nada. */
+const notBlocked = (column, me) => `NOT EXISTS (SELECT 1 FROM user_blocks ub
+    WHERE (ub.blocker_id = ${me}::uuid AND ub.blocked_id = ${column}) OR (ub.blocked_id = ${me}::uuid AND ub.blocker_id = ${column}))`;
+
 // GET /users/me
 router.get('/me', requireAuth, async (req, res, next) => {
     try {
@@ -64,6 +68,15 @@ router.put('/me', requireAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+// POST /users/me/delete { confirm: 'EXCLUIR' } — apaga a conta e todos os dados
+router.post('/me/delete', requireAuth, async (req, res, next) => {
+    try {
+        if (req.body?.confirm !== 'EXCLUIR') return res.status(400).json({ error: 'Confirmação inválida' });
+        await require('../services/accountService').deleteAccount(req.user.id);
+        res.json({ data: { deleted: true }, error: null });
+    } catch (err) { next(err); }
+});
+
 // GET /users/search?q=nome — pessoas para seguir
 router.get('/search', optionalAuth, async (req, res, next) => {
     try {
@@ -71,6 +84,7 @@ router.get('/search', optionalAuth, async (req, res, next) => {
         const me = req.user?.id || null;
         const params = [me];
         let where = 'u.id <> COALESCE($1::uuid, \'00000000-0000-0000-0000-000000000000\')';
+        where += ' AND ' + notBlocked('u.id', '$1');
         if (q) { params.push(`%${q.replace(/[%_\\]/g, '\\$&')}%`); where += ` AND u.name ILIKE $${params.length}`; }
         const result = await query(
             `SELECT u.id, u.name, u.avatar_url, u.level,
@@ -99,7 +113,8 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
                     (SELECT COUNT(*) FROM activities a WHERE a.user_id = u.id AND a.is_public = TRUE) AS posts_count,
                     (SELECT COALESCE(SUM(a.distance_km), 0) FROM activities a WHERE a.user_id = u.id AND a.is_public = TRUE) AS posts_km,
                     EXISTS (SELECT 1 FROM user_follows x WHERE x.follower_id = $2::uuid AND x.following_id = u.id) AS is_following,
-                    (u.id = $2::uuid) AS is_me
+                    (u.id = $2::uuid) AS is_me,
+                    EXISTS (SELECT 1 FROM user_blocks ub WHERE ub.blocker_id = $2::uuid AND ub.blocked_id = u.id) AS is_blocked
              FROM users u WHERE id = $1`,
             [req.params.id, me]
         );
@@ -120,6 +135,7 @@ router.get('/:id/activities', optionalAuth, async (req, res, next) => {
                     EXISTS (SELECT 1 FROM activity_likes al WHERE al.activity_id = f.id AND al.user_id = $2::uuid) AS liked_by_me
              FROM feed_activities f
              WHERE f.user_id = $1 AND ($3::timestamptz IS NULL OR f.created_at < $3::timestamptz)
+               AND ${notBlocked('f.user_id', '$2')}
              ORDER BY f.created_at DESC LIMIT $4`,
             [req.params.id, req.user?.id || null, before, limit]
         );
@@ -136,6 +152,9 @@ router.post('/:id/follow', requireAuth, async (req, res, next) => {
         if (target === req.user.id) return res.status(400).json({ error: 'Você não pode seguir a si mesmo' });
         const exists = await query('SELECT 1 FROM users WHERE id = $1', [target]);
         if (!exists.rows[0]) return res.status(404).json({ error: 'User not found' });
+
+        const blocked = await query(`SELECT 1 WHERE ${notBlocked('$2::uuid', '$1')}`, [req.user.id, target]);
+        if (!blocked.rows[0]) return res.status(403).json({ error: 'Não é possível seguir esta pessoa' });
 
         const del = await query('DELETE FROM user_follows WHERE follower_id = $1 AND following_id = $2', [req.user.id, target]);
         let following = false;
@@ -157,6 +176,7 @@ async function followList(req, res, next, mode) {
             `SELECT u.id, u.name, u.avatar_url, u.level,
                     EXISTS (SELECT 1 FROM user_follows y WHERE y.follower_id = $2::uuid AND y.following_id = u.id) AS is_following
              FROM user_follows x JOIN users u ON ${join}
+             WHERE ${notBlocked('u.id', '$2')}
              ORDER BY x.created_at DESC LIMIT 200`,
             [req.params.id, req.user?.id || null]
         );
@@ -170,3 +190,4 @@ router.get('/:id/following', optionalAuth, (req, res, next) => followList(req, r
 
 module.exports = router;
 module.exports.FEED_COLS = FEED_COLS;
+module.exports.notBlocked = notBlocked;
