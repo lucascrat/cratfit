@@ -15,7 +15,7 @@ router.get('/app-ads.txt', (req, res) => {
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function contact() {
-    const email = (process.env.PRIVACY_CONTACT_EMAIL || '').trim();
+    const email = (process.env.PRIVACY_CONTACT_EMAIL || 'hlsistemas2025@gmail.com').trim();
     return email
         ? `pelo e-mail <a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>`
         : 'pelo <a href="/excluir-conta#pedido">formulário de contato</a> ou pelo contato informado na página do FitCrat na Google Play';
