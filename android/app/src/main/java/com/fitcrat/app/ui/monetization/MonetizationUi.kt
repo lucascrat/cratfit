@@ -95,6 +95,7 @@ fun CoinChip(modifier: Modifier = Modifier, dark: Boolean = false) {
     val mon = rememberMonetization()
     val wallet by mon.wallet.collectAsStateWithLifecycle()
     val w = wallet ?: return
+    if (w.free_ai && !w.premium) return
     Surface(
         onClick = { if (w.premium) mon.openPremium() else mon.openEarn() },
         shape = RoundedCornerShape(50),
@@ -151,6 +152,23 @@ fun PlanCard() {
     }
 }
 
+/** Política de privacidade (exigida pela Play Store e pelo AdMob) e consentimento de anúncios. */
+@Composable
+fun PrivacyLinks() {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton(onClick = {
+            val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/privacidade"
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        }) { Text("Política de privacidade") }
+        if (com.fitcrat.app.monetization.RewardedAds.needsPrivacyOptions(context)) {
+            TextButton(onClick = { context.findActivity()?.let(com.fitcrat.app.monetization.RewardedAds::showPrivacyOptions) }) {
+                Text("Opções de privacidade dos anúncios")
+            }
+        }
+    }
+}
+
 /** Diálogos do freemium (convite do vídeo e tela do Premium). Fica uma vez no MainShell. */
 @Composable
 fun MonetizationHost() {
@@ -188,6 +206,10 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                 Spacer(Modifier.height(6.dp))
                 Text(
                     buildString {
+                        if (!BuildConfig.ADS_ENABLED) {
+                            append("Cada uso da IA custa 1 moeda. Os vídeos que dão moedas chegam em breve.")
+                            return@buildString
+                        }
                         if (feature != null) append("Para usar $feature, ")
                         append(if (feature != null) "assista" else "Assista")
                         append(" um vídeo curto e ganhe $amount moedas. Cada uso da IA custa 1 moeda.")
@@ -203,7 +225,7 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                     Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(18.dp))
-                Button(
+                if (BuildConfig.ADS_ENABLED) Button(
                     onClick = {
                         val activity = context.findActivity() ?: return@Button
                         loading = true; error = null
@@ -347,7 +369,7 @@ private fun Benefit(icon: ImageVector, title: String, text: String) {
 fun AdBanner(modifier: Modifier = Modifier) {
     val mon = rememberMonetization()
     val wallet by mon.wallet.collectAsStateWithLifecycle()
-    if (wallet == null || wallet?.premium == true) return
+    if (!BuildConfig.ADS_ENABLED || wallet == null || wallet?.premium == true) return
     BoxWithConstraints(modifier.fillMaxWidth().background(Color.White), contentAlignment = Alignment.Center) {
         val widthDp = maxWidth.value.toInt()
         AndroidView(

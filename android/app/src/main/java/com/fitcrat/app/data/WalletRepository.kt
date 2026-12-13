@@ -11,6 +11,8 @@ data class WalletDto(
     val reward_amount: Int = 3,
     val product_id: String? = null,
     val require_ssv: Boolean = false,
+    /** IA liberada sem moedas (fase antes de os anuncios estarem ativos). */
+    val free_ai: Boolean = false,
     val granted: Boolean? = null,
     val pending: Boolean? = null,
 )

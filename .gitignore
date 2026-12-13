@@ -49,3 +49,5 @@ app/env_payload.json
 *.keystore
 *.jks
 local.properties
+
+keystore.properties

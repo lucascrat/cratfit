@@ -34,6 +34,7 @@ object RewardedAds {
 
     /** Consentimento (UMP) e início do SDK. Chamado ao abrir o app. */
     fun init(activity: Activity) {
+        if (!BuildConfig.ADS_ENABLED) return
         val info = UserMessagingPlatform.getConsentInformation(activity)
         val startSdk = {
             if (!initialized) {
@@ -50,7 +51,7 @@ object RewardedAds {
     }
 
     fun preload(context: Context) {
-        if (ad != null || loading != null) return
+        if (!BuildConfig.ADS_ENABLED || ad != null || loading != null) return
         val done = CompletableDeferred<RewardedAd?>()
         loading = done
         RewardedAd.load(context.applicationContext, BuildConfig.ADMOB_REWARDED_ID, AdRequest.Builder().build(),
@@ -67,6 +68,15 @@ object RewardedAds {
         ad?.let { return it }
         preload(context)
         return withTimeoutOrNull(15_000) { loading?.await() } ?: ad
+    }
+
+    /** Na UE/Reino Unido o AdMob exige um jeito de rever o consentimento. */
+    fun needsPrivacyOptions(context: Context): Boolean = BuildConfig.ADS_ENABLED &&
+        UserMessagingPlatform.getConsentInformation(context).privacyOptionsRequirementStatus ==
+        com.google.android.ump.ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+
+    fun showPrivacyOptions(activity: Activity) = UserMessagingPlatform.showPrivacyOptionsForm(activity) { err ->
+        if (err != null) Log.w(TAG, "privacidade: ${err.message}")
     }
 
     /** userId e nonce vão para a verificação do AdMob no servidor (user_id / custom_data). */

@@ -93,6 +93,7 @@ fun ProfileScreen(user: User, onLogout: () -> Unit, onOpenPublic: () -> Unit = {
             VoiceSettings()
 
             OutlinedButton(onClick = onLogout, Modifier.fillMaxWidth()) { Text("Sair da conta") }
+            com.fitcrat.app.ui.monetization.PrivacyLinks()
             Spacer(Modifier.height(8.dp))
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))

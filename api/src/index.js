@@ -88,6 +88,9 @@ app.get('/health/db', async (req, res) => {
     }
 });
 
+// Política de privacidade e app-ads.txt (exigidos pela Play Store e pelo AdMob)
+app.use(require('./routes/legal'));
+
 // Routes
 app.use('/api/v1/auth', authLimiter, require('./routes/auth'));
 app.use('/api/v1/users', apiLimiter, require('./routes/users'));

@@ -24,6 +24,14 @@ val admobBannerId: String = localProps.getProperty("admob.bannerId") ?: "ca-app-
 // Assinatura do Google Play (id do produto criado no Play Console)
 val premiumProductId: String = localProps.getProperty("billing.premiumId") ?: "fitcrat_premium"
 
+// Chave de publicacao (android/keystore.properties, criada por android/criar-chave.ps1; nunca vai pro git).
+val keyProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.reader(Charsets.UTF_8).use { load(it) }
+}
+// Anuncios na versao de loja so com os IDs reais do AdMob (nunca mostrar anuncio de teste ao publico).
+val realAdIds = listOf("admob.appId", "admob.rewardedId", "admob.bannerId").all { !localProps.getProperty(it).isNullOrBlank() }
+
 android {
     namespace = "com.fitcrat.app"
     compileSdk = 35
@@ -34,7 +42,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
+        buildConfigField("boolean", "ADS_ENABLED", "true")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("boolean", "MAPS_ENABLED", mapsApiKey.isNotBlank().toString())
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
@@ -45,8 +54,21 @@ android {
         buildConfigField("String", "PREMIUM_PRODUCT_ID", "\"$premiumProductId\"")
     }
 
+    signingConfigs {
+        if (keyProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = rootProject.file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
+            buildConfigField("boolean", "ADS_ENABLED", realAdIds.toString())
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

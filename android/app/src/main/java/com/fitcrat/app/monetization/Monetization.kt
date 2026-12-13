@@ -85,7 +85,7 @@ class Monetization(context: Context, private val repo: WalletRepository, private
      */
     fun requireCoin(feature: String, action: () -> Unit) {
         val w = _wallet.value
-        if (w == null || w.premium || w.coins > 0) action()
+        if (w == null || w.premium || w.free_ai || w.coins > 0) action()
         else _prompt.value = CoinPrompt(feature, action)
     }
 

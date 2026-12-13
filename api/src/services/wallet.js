@@ -7,6 +7,8 @@ const REWARD_COINS = parseInt(process.env.REWARD_COINS || '3', 10);          // 
 const REWARD_DAILY_MAX = parseInt(process.env.REWARD_DAILY_MAX || '15', 10);  // vídeos pagos por dia
 // Com '1', só o AdMob (verificação do lado do servidor) dá moedas; o aviso do app não vale.
 const REQUIRE_SSV = process.env.REWARD_REQUIRE_SSV === '1';
+// '1' libera a IA sem moedas (ex.: app publicado mas ainda sem anúncios ativos).
+const FREE_AI = process.env.FREE_AI === '1';
 const PACKAGE_NAME = process.env.ANDROID_PACKAGE_NAME || 'com.fitcrat.app';
 const PREMIUM_PRODUCT_ID = process.env.PREMIUM_PRODUCT_ID || 'fitcrat_premium';
 
@@ -24,6 +26,7 @@ async function getWallet(userId) {
         reward_amount: REWARD_COINS,
         product_id: PREMIUM_PRODUCT_ID,
         require_ssv: REQUIRE_SSV,
+        free_ai: FREE_AI,
     };
 }
 
@@ -39,6 +42,7 @@ function setWalletHeaders(res, w) {
  * Se a rota falhar depois (status >= 400), a moeda volta.
  */
 async function chargeCoin(req, res, reason) {
+    if (FREE_AI) return true;
     const userId = req.user.id;
     const r = await query(
         `UPDATE users SET coins = coins - 1
