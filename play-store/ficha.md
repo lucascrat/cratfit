@@ -28,7 +28,7 @@ COMUNIDADE
 • Denúncia e bloqueio para manter o ambiente saudável.
 
 PLANOS
-• Grátis: cada uso da inteligência artificial custa 1 moeda; vídeos premiados dão moedas quando disponíveis.
+• Grátis: comece com 10 moedas. Cada uso da inteligência artificial custa 1 moeda; vídeos premiados dão moedas quando disponíveis.
 • Premium (assinatura mensal): inteligência artificial ilimitada e sem anúncios.
 
 As estimativas e respostas do app são geradas automaticamente e não substituem médico, nutricionista ou profissional de educação física.

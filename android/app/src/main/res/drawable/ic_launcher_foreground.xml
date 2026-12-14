@@ -1,11 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Raio estilizado (energia / corrida) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M58,26 L38,58 L50,58 L46,82 L70,48 L57,48 Z" />
+    <!-- "F veloz": letra inclinada em movimento, com riscos de velocidade -->
+    <group
+        android:scaleX="0.53"
+        android:scaleY="0.53"
+        android:translateX="20.875"
+        android:translateY="15.31">
+        <path android:pathData="M62,34 L112,34 L105,54 L74,54 L70,66 L98,66 L91,86 L63,86 L54,112 L33,112 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="33"
+                    android:startY="112"
+                    android:endX="112"
+                    android:endY="34"
+                    android:startColor="#22C55E"
+                    android:endColor="#D9F99D" />
+            </aapt:attr>
+        </path>
+        <path
+            android:fillAlpha="0.55"
+            android:fillColor="#D9F99D"
+            android:pathData="M22,66 L46,66 L43,75 L19,75 Z M16,86 L39,86 L36,95 L13,95 Z" />
+    </group>
 </vector>
