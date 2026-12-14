@@ -38,6 +38,9 @@ As estimativas e respostas do app são geradas automaticamente e não substituem
 - Política de privacidade: https://fitcrat.appbr.pro/privacidade
 - Termos de uso: https://fitcrat.appbr.pro/termos
 - Excluir conta (formulário de Segurança dos dados): https://fitcrat.appbr.pro/excluir-conta
+- Excluir só alguns dados (opcional no formulário): https://fitcrat.appbr.pro/excluir-dados
+- Suporte: https://fitcrat.appbr.pro/suporte
+- app-ads.txt (AdMob): https://fitcrat.appbr.pro/app-ads.txt
 - E-mail de suporte: hlsistemas2025@gmail.com
 
 ## Categoria

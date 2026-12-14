@@ -39,7 +39,7 @@ button.alt{background:#15803d}
 </style></head><body>
 <header><a href="/">FitCrat</a></header>
 <main>${body}</main>
-<footer><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/excluir-conta">Excluir conta</a></footer>
+<footer><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a><a href="/excluir-conta">Excluir conta</a><a href="/excluir-dados">Excluir dados</a><a href="/suporte">Suporte</a></footer>
 </body></html>`;
 
 router.get('/', (req, res) => res.type('html').send(page('Treino, corrida e nutrição', `
@@ -141,6 +141,32 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 router.get('/excluir-conta', (req, res) => res.type('html').send(deleteForms()));
 
+const requestForm = (placeholder, button) => `<form method="post" action="/excluir-conta/pedido">
+<input type="email" name="email" placeholder="Seu e-mail" required autocomplete="email">
+<textarea name="message" rows="4" maxlength="2000" placeholder="${placeholder}"></textarea>
+<button type="submit" class="alt">${button}</button>
+</form>`;
+
+// Exclusão de parte dos dados, sem apagar a conta (link do formulário "Segurança dos dados" da Play).
+router.get('/excluir-dados', (req, res) => res.type('html').send(page('Excluir dados', `
+<h1>Excluir dados sem excluir a conta (FitCrat)</h1>
+<h2>No app</h2>
+<ul>
+<li>Publicações do feed: abra a publicação e escolha "Tirar do feed", ou exclua a atividade.</li>
+<li>Alimentos do diário: toque no item e remova.</li>
+<li>Conversa com o Personal IA: botão de lixeira no topo da conversa.</li>
+</ul>
+<h2>Pedir a exclusão de outros dados</h2>
+<p>Diga o que quer apagar (por exemplo: corridas e percursos, fotos, refeições, medidas do perfil). Confirmamos pelo e-mail e concluímos em até 15 dias. Mantemos apenas o que a lei exigir.</p>
+${requestForm('O que você quer apagar', 'Enviar pedido')}
+<p>Para apagar tudo, use <a href="/excluir-conta">Excluir conta</a>.</p>`)));
+
+router.get('/suporte', (req, res) => res.type('html').send(page('Suporte', `
+<h1>Suporte FitCrat</h1>
+<p>Fale com a gente ${contact()}.</p>
+<h2>Envie uma mensagem</h2>
+${requestForm('Como podemos ajudar?', 'Enviar mensagem')}`)));
+
 router.post('/excluir-conta', formLimiter, async (req, res, next) => {
     try {
         const { email, password, confirm } = req.body || {};
@@ -165,7 +191,7 @@ router.post('/excluir-conta/pedido', formLimiter, async (req, res, next) => {
         if (!EMAIL_RE.test(email)) return res.status(400).type('html').send(deleteForms('Informe um e-mail válido.', true));
         const { query } = require('../config/database');
         await query('INSERT INTO deletion_requests (email, message) VALUES ($1, $2)', [email, String(req.body?.message || '').slice(0, 2000)]);
-        res.type('html').send(deleteForms('Pedido recebido. Vamos confirmar pelo e-mail informado.'));
+        res.type('html').send(page('Pedido recebido', '<h1>Pedido recebido</h1><p>Vamos responder pelo e-mail informado.</p>'));
     } catch (err) { next(err); }
 });
 
