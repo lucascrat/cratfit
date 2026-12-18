@@ -1,14 +1,26 @@
 const { Router } = require('express');
+const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
 const { query } = require('../config/database');
 const { requireAdmin } = require('../middleware/adminAuth');
 const { generateTokens } = require('../services/authService');
 
 const router = Router();
 
+// Contra adivinhação da senha: 5 erros por IP a cada 15 minutos (o login certo não conta).
+const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, max: 5, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Muitas tentativas. Tente de novo em 15 minutos.' },
+});
+
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest();
+
 // POST /admin/login
-router.post('/login', (req, res) => {
-    const { password } = req.body;
-    if (password !== process.env.ADMIN_PASS) {
+router.post('/login', loginLimiter, (req, res) => {
+    const expected = process.env.ADMIN_PASS;
+    if (!expected) return res.status(503).json({ error: 'Admin login not configured' }); // sem senha definida, ninguém entra
+    const password = req.body?.password;
+    if (typeof password !== 'string' || !crypto.timingSafeEqual(sha256(password), sha256(expected))) {
         return res.status(401).json({ error: 'Invalid admin password' });
     }
     const tokens = generateTokens('admin', 'admin@fitcrat.app', true);

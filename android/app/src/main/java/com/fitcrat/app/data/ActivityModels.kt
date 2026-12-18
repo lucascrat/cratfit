@@ -30,13 +30,19 @@ data class CreateActivityRequest(
     val notes: String? = null,
     /** Melhores esforços desta atividade: Effort.name -> segundos. */
     val best_efforts: Map<String, Int>? = null,
-    /** Só para exercício esquecido lançado em um dia passado (ISO-8601). */
+    /** Quando a atividade foi feita (ISO-8601); pode ser enviada bem depois. */
     val performed_at: String? = null,
+    /** UUID criado no aparelho: se o envio se repetir, o servidor devolve a mesma atividade. */
+    val client_id: String? = null,
 )
 
 /** Uma conquista da atividade: posição (1 = recorde) do melhor esforço numa distância, até aquele dia. */
 @Serializable
 data class AchievementDto(val effort: String, val sec: Int, val rank: Int)
+
+/** Parcial calculada no servidor (atividade de outra pessoa, que vem sem as pontas da rota). */
+@Serializable
+data class SplitDto(val m: Double, val sec: Int)
 
 /** GET /activities/{id}/detail: tudo da página da atividade. */
 @Serializable
@@ -68,6 +74,7 @@ data class ActivityDetailDto(
     val liked_by_me: Boolean = false,
     val is_mine: Boolean = false,
     val achievements: List<AchievementDto> = emptyList(),
+    val splits: List<SplitDto>? = null,
 ) {
     val distanceM: Double get() = (distance_km?.content?.toDoubleOrNull() ?: 0.0) * 1000
     val elevationM: Double get() = elevation_gain_m?.content?.toDoubleOrNull() ?: 0.0

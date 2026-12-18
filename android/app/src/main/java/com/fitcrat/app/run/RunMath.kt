@@ -7,6 +7,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Ponto da rota gravado pelo GPS. */
+@kotlinx.serialization.Serializable
 data class RoutePoint(
     val lat: Double,
     val lng: Double,

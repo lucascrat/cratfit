@@ -4,6 +4,8 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -30,7 +32,10 @@ class PendingActivityStore(context: Context, private val json: Json) {
     fun remove(item: CreateActivityRequest) = write(all().filterNot { it == item })
 
     private fun write(list: List<CreateActivityRequest>) {
-        file.writeText(json.encodeToString(serializer, list))
+        // grava ao lado e troca de uma vez: fechar o app no meio não estraga a fila
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(json.encodeToString(serializer, list))
+        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
         _count.value = list.size
     }
 }
@@ -45,7 +50,15 @@ sealed interface SaveResult {
 
 class ActivityRepository(private val client: ApiClient, val pending: PendingActivityStore) {
 
-    suspend fun save(req: CreateActivityRequest): SaveResult = try {
+    suspend fun save(request: CreateActivityRequest): SaveResult {
+        val req = request.copy(
+            performed_at = request.performed_at ?: java.time.Instant.now().toString(),
+            client_id = request.client_id ?: java.util.UUID.randomUUID().toString(),
+        )
+        return send(req)
+    }
+
+    private suspend fun send(req: CreateActivityRequest): SaveResult = try {
         val resp = client.api.createActivity(req)
         if (resp.isSuccessful) SaveResult.Sent(resp.body()?.data?.id) else SaveResult.Failed(client.errorMessage(resp))
     } catch (_: IOException) {
@@ -58,21 +71,33 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
     }
 
     /** Reenvia as pendentes. Para no primeiro erro de rede; descarta as que o servidor recusa de vez (4xx). */
-    suspend fun syncPending(): Int {
+    suspend fun syncPending(): Int = syncLock.withLock { sendPending() }
+
+    private val syncLock = Mutex() // um envio da fila por vez
+
+    private suspend fun sendPending(): Int {
         var sent = 0
         for (item in pending.all()) {
             try {
-                val resp = client.api.createActivity(item)
+                val resp = client.api.createActivity(stamped(item))
                 if (resp.isSuccessful || resp.code() in 400..499 && resp.code() != 401 && resp.code() != 429) {
                     pending.remove(item)
                     if (resp.isSuccessful) sent++
                 } else return sent
-            } catch (_: IOException) {
-                return sent
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return sent // sem rede ou resposta estranha: tenta de novo depois
             }
         }
         return sent
     }
+
+    /** Pendentes gravadas por versões antigas não têm data nem identificador: usa o último ponto do GPS. */
+    private fun stamped(item: CreateActivityRequest) = item.copy(
+        performed_at = item.performed_at ?: item.route_data.lastOrNull()?.let { java.time.Instant.ofEpochMilli(it.timestamp).toString() },
+        client_id = item.client_id ?: java.util.UUID.nameUUIDFromBytes(item.toString().toByteArray()).toString(),
+    )
 
     suspend fun recent(limit: Int = 20): Result<List<ActivityDto>> = try {
         val resp = client.api.myActivities(limit)

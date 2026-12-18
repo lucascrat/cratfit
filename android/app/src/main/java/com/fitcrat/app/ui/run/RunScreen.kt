@@ -623,12 +623,16 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
                     SmallMetric("Vel. máx", RunMath.formatSpeedKmh(s.maxSpeedKmh), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
+                // recuperada depois de o app fechar: a permissão "só desta vez" já não vale
+                val resumeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+                    if (ok) vm.resume() else vm.showMessage("Precisamos da localização precisa para continuar gravando.")
+                }
                 CurrentKm(s)
                 Spacer(Modifier.height(16.dp))
                 Controls(
                     paused = paused,
                     onPause = vm::pause,
-                    onResume = vm::resume,
+                    onResume = { resumeLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
                     onFinish = { confirmFinish = true },
                 )
             }

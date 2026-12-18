@@ -7,6 +7,7 @@ const { FEED_COLS, notBlocked } = require('./users');
 const { TYPES_WITH_EFFORTS, sanitizeEfforts, computeEfforts } = require('../services/bestEfforts');
 const { achievements, attachAchievements, generateAnalysis } = require('../services/activityAnalysis');
 const { keyFromPublicUrl } = require('../config/r2api');
+const { hideRouteEnds } = require('../services/routePrivacy');
 
 const MAX_PHOTOS = 6;
 
@@ -42,7 +43,7 @@ async function visibleActivity(id, userId) {
 router.post('/', requireAuth, async (req, res, next) => {
     try {
         const { title, type, distance_km, duration_seconds, pace, calories, elevation_gain_m,
-            route_data, map_image_url, is_public, description, effort_level, notes, best_efforts, performed_at } = req.body;
+            route_data, map_image_url, is_public, description, effort_level, notes, best_efforts, performed_at, client_id } = req.body;
 
         // Exercício esquecido lançado depois: aceita uma data passada (até 1 ano).
         const when = typeof performed_at === 'string' ? Date.parse(performed_at) : NaN;
@@ -56,11 +57,14 @@ router.post('/', requireAuth, async (req, res, next) => {
 
         const result = await query(
             `INSERT INTO activities (user_id, title, type, distance_km, duration_seconds, pace, calories,
-             elevation_gain_m, route_data, map_image_url, is_public, description, effort_level, notes, best_efforts, created_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,COALESCE($16::timestamptz, NOW())) RETURNING *`,
+             elevation_gain_m, route_data, map_image_url, is_public, description, effort_level, notes, best_efforts, created_at, client_id)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,COALESCE($16::timestamptz, NOW()), $17)
+             ON CONFLICT (user_id, client_id) DO UPDATE SET client_id = EXCLUDED.client_id -- reenvio: devolve a que já existe
+             RETURNING *`,
             [req.user.id, title, type, distance_km, duration_seconds, pace, calories,
              elevation_gain_m, route_data ? JSON.stringify(route_data) : null,
-             map_image_url, is_public ?? true, description, effort_level, notes, JSON.stringify(efforts), backdated]
+             map_image_url, is_public ?? true, description, effort_level, notes, JSON.stringify(efforts), backdated,
+             typeof client_id === 'string' && UUID_RE.test(client_id) ? client_id : null]
         );
 
         res.status(201).json({ data: result.rows[0], error: null });
@@ -205,13 +209,16 @@ router.get('/:id/detail', optionalAuth, async (req, res, next) => {
                     (SELECT COUNT(*) FROM activity_comments c WHERE c.activity_id = a.id)::int AS comments_count,
                     EXISTS (SELECT 1 FROM activity_likes l WHERE l.activity_id = a.id AND l.user_id = $2) AS liked_by_me
              FROM activities a JOIN users u ON u.id = a.user_id
-             WHERE a.id = $1`,
+             WHERE a.id = $1 AND ${notBlocked('a.user_id', '$2')}`,
             [req.params.id, me]
         );
         const act = r.rows[0];
         if (!act || (!act.is_public && act.user_id !== me)) return res.status(404).json({ error: 'Activity not found' });
         const isMine = act.user_id === me;
-        if (!isMine) act.notes = null; // anotações são só do dono
+        if (!isMine) {
+            act.notes = null; // anotações são só do dono
+            hideRouteEnds(act);
+        }
         act.is_mine = isMine;
         act.achievements = await achievements(act);
         res.json({ data: act, error: null });
@@ -249,11 +256,17 @@ router.post('/:id/analysis', requireAuth, analysisLimiter, async (req, res, next
 router.get('/:id', optionalAuth, async (req, res, next) => {
     try {
         if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Activity not found' });
-        const result = await query('SELECT * FROM activities WHERE id = $1', [req.params.id]);
+        const result = await query(
+            `SELECT * FROM activities a WHERE a.id = $1 AND ${notBlocked('a.user_id', '$2')}`,
+            [req.params.id, req.user?.id || null]
+        );
         if (!result.rows[0]) return res.status(404).json({ error: 'Activity not found' });
         const act = result.rows[0];
         if (!act.is_public && act.user_id !== req.user?.id) return res.status(404).json({ error: 'Activity not found' });
-        if (act.user_id !== req.user?.id) act.notes = null;
+        if (act.user_id !== req.user?.id) {
+            act.notes = null;
+            hideRouteEnds(act);
+        }
         res.json({ data: act, error: null });
     } catch (err) { next(err); }
 });

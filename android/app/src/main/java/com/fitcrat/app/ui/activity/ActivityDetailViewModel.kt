@@ -64,7 +64,8 @@ class ActivityDetailViewModel(
                         val r = a.route
                         val splitM = if (a.type == "cycling") 5000.0 else 1000.0
                         val total = a.duration_seconds.takeIf { it > 0 }
-                        Triple(ActivityMath.splits(r, splitM, total), ActivityMath.paceSeries(r, totalSec = total), ActivityMath.elevationSeries(r))
+                        val rows = a.splits?.mapIndexed { i, s -> SplitRow(i + 1, s.m, s.sec, null) } ?: ActivityMath.splits(r, splitM, total)
+                        Triple(rows, ActivityMath.paceSeries(r, totalSec = total), ActivityMath.elevationSeries(r))
                     }
                     _ui.update { it.copy(loading = false, act = a, splits = splits, pace = pace, elevation = elev) }
                 }

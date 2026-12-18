@@ -28,7 +28,8 @@ object PostImage {
     private val ink = Color.rgb(0x14, 0x23, 0x1A)
     private val inkSoft = Color.rgb(0x5C, 0x6F, 0x63)
 
-    fun render(input: VideoInput, shot: MapShot?): Bitmap {
+    fun render(input: VideoInput, fullShot: MapShot?): Bitmap {
+        val shot = fullShot?.hidingEnds(input.route)
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.drawColor(Color.WHITE)

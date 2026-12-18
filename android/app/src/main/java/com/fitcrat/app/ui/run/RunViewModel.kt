@@ -181,7 +181,10 @@ class RunViewModel(
     }
 
     fun pause() = tracker.pause()
-    fun resume() = tracker.resume()
+    fun resume() {
+        tracker.resume()
+        RunTrackingService.start(appContext) // atividade recuperada: o serviço de GPS não está mais rodando
+    }
     fun finish() = tracker.finish()
     fun discard() = tracker.reset()
 
@@ -252,6 +255,9 @@ class RunViewModel(
             effort_level = effort,
             notes = notes.trim().ifEmpty { null },
             best_efforts = efforts.takeIf { s.type != "cycling" },
+            // dia em que a atividade terminou, mesmo se for enviada ou recuperada depois
+            performed_at = s.route.lastOrNull()?.let { java.time.Instant.ofEpochMilli(it.timestamp).toString() },
+            client_id = s.id.ifEmpty { null },
         )
     }
 

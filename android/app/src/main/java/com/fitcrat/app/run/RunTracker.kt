@@ -9,6 +9,8 @@ import kotlin.math.roundToInt
 enum class RunPhase { Idle, Running, Paused, Review }
 
 data class RunState(
+    /** Identificador da atividade, criado no início: reenviar não duplica no servidor. */
+    val id: String = "",
     val phase: RunPhase = RunPhase.Idle,
     val type: String = "running",
     /** Tempo em movimento: pausas (manuais ou automáticas) não contam. */
@@ -38,6 +40,27 @@ data class RunState(
     val averageSpeedKmh get() = if (elapsedSec > 0) distanceM / elapsedSec * 3.6 else 0.0
 }
 
+/** Tudo que o RunTracker precisa para continuar depois de o app ser fechado (a rota é gravada à parte). */
+@kotlinx.serialization.Serializable
+data class RunSnapshot(
+    val id: String,
+    val type: String,
+    val phase: RunPhase,
+    val elapsedMs: Long,
+    val distanceM: Double,
+    val calories: Double,
+    val maxSpeed: Double,
+    val splits: List<Int>,
+    val lastSplitElapsedMs: Long,
+    val splitDistance: Int,
+    val elevationGain: Double,
+    val altitudeRef: Double? = null,
+    val autoPause: Boolean,
+    val bmr: Double,
+    /** Quantos pontos da rota estavam gravados neste momento. */
+    val points: Int = 0,
+)
+
 /**
  * Estado e regras de uma atividade em andamento. Vive no AppContainer (escopo do processo),
  * então sobrevive à troca de telas; o RunTrackingService alimenta com localizações e ticks.
@@ -47,6 +70,7 @@ class RunTracker {
     private val _state = MutableStateFlow(RunState())
     val state: StateFlow<RunState> = _state.asStateFlow()
 
+    private var id = ""
     private var type = "running"
     private var phase = RunPhase.Idle
     private var elapsedMs = 0L
@@ -87,6 +111,7 @@ class RunTracker {
         splitDistanceM: Int = 1000,
     ) {
         resetInternal()
+        id = java.util.UUID.randomUUID().toString()
         type = activityType
         splitDistance = RunMath.clampSplit(splitDistanceM)
         phase = RunPhase.Running
@@ -125,6 +150,25 @@ class RunTracker {
     fun reset() {
         resetInternal()
         publish()
+    }
+
+    fun snapshot() = RunSnapshot(
+        id, type, phase, elapsedMs, distanceM, calories, maxSpeed, splits.toList(), lastSplitElapsedMs,
+        splitDistance, elevationGain, altitudeRef, autoPauseEnabled, bmr, route.size,
+    )
+
+    /** Traz de volta uma atividade interrompida. Volta pausada: o tempo com o app fechado não conta. */
+    fun restore(s: RunSnapshot, points: List<RoutePoint>): Boolean {
+        if (phase != RunPhase.Idle || s.phase == RunPhase.Idle) return false
+        id = s.id; type = s.type
+        phase = if (s.phase == RunPhase.Review) RunPhase.Review else RunPhase.Paused
+        elapsedMs = s.elapsedMs; distanceM = s.distanceM; calories = s.calories; maxSpeed = s.maxSpeed
+        splits.addAll(s.splits); lastSplitElapsedMs = s.lastSplitElapsedMs; splitDistance = s.splitDistance
+        elevationGain = s.elevationGain; altitudeRef = s.altitudeRef
+        autoPauseEnabled = s.autoPause; bmr = s.bmr
+        route = points
+        publish()
+        return true
     }
 
     /** Chamado 1x por segundo pelo serviço. */
@@ -241,6 +285,7 @@ class RunTracker {
 
     private fun resetInternal() {
         phase = RunPhase.Idle
+        id = ""
         type = "running"
         elapsedMs = 0; lastTickMs = 0
         distanceM = 0.0; calories = 0.0; smoothedSpeed = 0.0; maxSpeed = 0.0
@@ -255,6 +300,7 @@ class RunTracker {
     private fun publish() {
         val elapsedSec = elapsedMs / 1000
         _state.value = RunState(
+            id = id,
             phase = phase,
             type = type,
             elapsedSec = elapsedSec,

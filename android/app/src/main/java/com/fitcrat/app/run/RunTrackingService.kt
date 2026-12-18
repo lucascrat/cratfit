@@ -45,6 +45,7 @@ class RunTrackingService : Service() {
     private val prefs get() = (application as FitCratApp).container.records
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var loop: kotlinx.coroutines.Job? = null
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -71,6 +72,7 @@ class RunTrackingService : Service() {
             this, NOTIFICATION_ID, buildNotification("Gravando atividade…"),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
         )
+        if (loop?.isActive == true) return START_NOT_STICKY // já gravando (ex.: retomou uma pausa)
         if (!startLocationUpdates()) {
             stopSelf()
             return START_NOT_STICKY
@@ -80,7 +82,7 @@ class RunTrackingService : Service() {
                 ttsReady = status == TextToSpeech.SUCCESS && tts?.let { com.fitcrat.app.voice.VoiceService.configure(it, this) } == true
             }
         }
-        scope.launch {
+        loop = scope.launch {
             var n = 0
             var announced = tracker.state.value.splits.size
             var wasAutoPaused = false

@@ -68,6 +68,27 @@ fun MainShell(user: User, onLogout: () -> Unit) {
     // freemium: saldo de moedas, loja do Google Play e vídeo premiado pré-carregado
     androidx.compose.runtime.LaunchedEffect(user.id) { app.container.monetization.start(user.id) }
     com.fitcrat.app.ui.monetization.MonetizationHost()
+    // atividades feitas sem internet: envia ao abrir e assim que a conexão voltar
+    androidx.compose.runtime.LaunchedEffect(user.id) {
+        app.networkAvailable().collect { app.container.activities.syncPending() }
+    }
+    val recovered by app.container.runRecovered.collectAsState()
+    if (recovered) androidx.compose.material3.AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Atividade recuperada") },
+        text = {
+            Text(
+                "O app foi fechado durante uma atividade. Guardamos %.2f km em %s. Você pode continuar de onde parou ou finalizar e salvar."
+                    .format(run.distanceM / 1000, com.fitcrat.app.run.RunMath.formatDuration(run.elapsedSec)),
+            )
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                app.container.runRecovered.value = false
+                nav.navigate(Tab.Run.route) { popUpTo(Tab.Home.route) { saveState = true }; launchSingleTop = true; restoreState = true }
+            }) { Text("Ver atividade") }
+        },
+    )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

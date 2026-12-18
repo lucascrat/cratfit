@@ -23,7 +23,17 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Imagem do mapa enquadrando a rota e a posição de cada ponto da rota nessa imagem (em pixels). */
-class MapShot(val bitmap: Bitmap, val points: List<PointF>)
+class MapShot(val bitmap: Bitmap, val points: List<PointF>) {
+    /**
+     * Versão que pode ser mostrada aos outros: os pontos das duas pontas da rota ficam parados no
+     * primeiro e no último trecho visível. Null (sem mapa) se a rota for curta demais.
+     */
+    fun hidingEnds(route: List<com.fitcrat.app.run.RoutePoint>): MapShot? {
+        if (points.size != route.size) return null
+        val visible = com.fitcrat.app.run.RoutePrivacy.visibleRange(route) ?: return null
+        return MapShot(bitmap, points.indices.map { points[it.coerceIn(visible)] })
+    }
+}
 
 /**
  * Gera o vídeo da atividade (estilo Relive): o mapa com a rota sendo desenhada, os números correndo,
@@ -40,10 +50,11 @@ object RunVideoMaker {
     @Volatile var lastEncoder = ""
 
     suspend fun render(
-        context: Context, input: VideoInput, shot: MapShot?,
+        context: Context, input: VideoInput, fullShot: MapShot?,
         options: VideoOptions = VideoOptions(effect = VideoEffect.Classic),
         onProgress: (Float) -> Unit,
     ): File {
+        val shot = fullShot?.hidingEnds(input.route)
         val dir = File(context.cacheDir, "videos").apply { mkdirs() }
         // limpa vídeos antigos (mais de 1 dia) do cache
         dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() }

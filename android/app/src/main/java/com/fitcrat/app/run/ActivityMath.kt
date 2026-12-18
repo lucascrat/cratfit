@@ -136,7 +136,7 @@ object ActivityMath {
 
     private fun timeAt(route: List<RoutePoint>, cum: DoubleArray, d: Double): Double {
         var k = cum.indexOfFirst { it >= d }
-        if (k <= 0) return if (k == 0) 0.0 else rawT(route, route.lastIndex)
+        if (k <= 0) return rawT(route, if (k == 0) 0 else route.lastIndex)
         val seg = cum[k] - cum[k - 1]
         val f = if (seg > 0) (d - cum[k - 1]) / seg else 1.0
         return rawT(route, k - 1) + f * (rawT(route, k) - rawT(route, k - 1))
