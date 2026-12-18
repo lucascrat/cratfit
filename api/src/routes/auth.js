@@ -55,6 +55,9 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
         const result = await query('SELECT * FROM users WHERE email = $1', [email]);
         const user = result.rows[0];
 
+        if (user && !user.password_hash && user.google_id) {
+            return res.status(401).json({ error: 'Esta conta entra com o Google. Use "Continuar com Google".' });
+        }
         if (!user || !user.password_hash) {
             return res.status(401).json({ error: 'Invalid credentials' });
         }
@@ -87,15 +90,18 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
 // GOOGLE_CLIENT_IDS: lista separada por vírgula com os client IDs aceitos (Web/Android).
 async function verifyGoogleIdToken(idToken) {
     const allowed = (process.env.GOOGLE_CLIENT_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
-    if (allowed.length === 0) throw Object.assign(new Error('Google login not configured'), { status: 503 });
+    if (allowed.length === 0) throw Object.assign(new Error('Login com Google ainda não está disponível.'), { status: 503 });
 
-    const resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
-    if (!resp.ok) throw Object.assign(new Error('Invalid Google token'), { status: 401 });
+    let resp;
+    try {
+        resp = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`, { signal: AbortSignal.timeout(10000) });
+    } catch { throw Object.assign(new Error('Não foi possível falar com o Google. Tente de novo.'), { status: 502 }); }
+    if (!resp.ok) throw Object.assign(new Error('O Google não confirmou este login. Tente de novo.'), { status: 401 });
     const info = await resp.json();
 
-    if (!allowed.includes(info.aud)) throw Object.assign(new Error('Invalid Google token audience'), { status: 401 });
+    if (!info.sub || !allowed.includes(info.aud)) throw Object.assign(new Error('Este login do Google não é do FitCrat.'), { status: 401 });
     if (String(info.email_verified) !== 'true' || !info.email) {
-        throw Object.assign(new Error('Google email not verified'), { status: 401 });
+        throw Object.assign(new Error('Confirme o e-mail da sua conta Google antes de entrar.'), { status: 401 });
     }
     return { email: String(info.email).toLowerCase(), sub: info.sub, name: info.name, picture: info.picture };
 }
@@ -110,7 +116,9 @@ router.post('/google', validate(googleAuthSchema), async (req, res, next) => {
         try { g = await verifyGoogleIdToken(id_token); }
         catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
 
-        let result = await query('SELECT * FROM users WHERE email = $1', [g.email]);
+        // primeiro pela conta Google (o e-mail dela pode mudar), depois pelo e-mail
+        let result = await query('SELECT * FROM users WHERE google_id = $1', [g.sub]);
+        if (!result.rows[0]) result = await query('SELECT * FROM users WHERE LOWER(email) = $1', [g.email]);
         let user = result.rows[0];
 
         if (!user) {
@@ -121,7 +129,11 @@ router.post('/google', validate(googleAuthSchema), async (req, res, next) => {
             );
             user = result.rows[0];
         } else if (!user.google_id) {
-            await query('UPDATE users SET google_id = $1 WHERE id = $2', [g.sub, user.id]);
+            // O cadastro com senha não confirma o e-mail: outra pessoa pode ter criado a conta antes do dono.
+            // Quem prova ser dono do e-mail é o login do Google, então a senha antiga deixa de valer.
+            await query('UPDATE users SET google_id = $1, password_hash = NULL WHERE id = $2', [g.sub, user.id]);
+        } else if (user.google_id !== g.sub) {
+            return res.status(409).json({ error: 'Este e-mail já está ligado a outra conta Google.' });
         }
 
         const tokens = generateTokens(user.id, user.email);

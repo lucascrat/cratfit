@@ -107,7 +107,13 @@ fun LoginScreen(vm: AuthViewModel) {
                 onClick = { vm.googleSignIn(context) },
                 enabled = !state.loading,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) { Text("Continuar com Google", fontWeight = FontWeight.Bold) }
+            ) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.fitcrat.app.R.drawable.ic_google), null, Modifier.size(20.dp),
+                )
+                Spacer(Modifier.size(12.dp))
+                Text("Continuar com Google", fontWeight = FontWeight.Bold)
+            }
         }
 
         TextButton(onClick = vm::toggleMode) {

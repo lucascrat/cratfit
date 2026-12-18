@@ -27,13 +27,16 @@ object GoogleSignIn {
         if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             GoogleResult.Token(GoogleIdTokenCredential.createFrom(cred.data).idToken)
         } else GoogleResult.Error("Resposta inesperada do Google.")
-    } catch (_: GetCredentialCancellationException) {
-        GoogleResult.Cancelled
+    } catch (e: GetCredentialCancellationException) {
+        // "[16]" não é a pessoa desistindo: o Google recusou (ex.: assinatura do app não cadastrada)
+        if (e.message?.contains("[16]") == true) GoogleResult.Error("O Google não autorizou o login neste app. Tente de novo mais tarde.")
+        else GoogleResult.Cancelled
     } catch (_: NoCredentialException) {
         GoogleResult.Error("Nenhuma conta Google encontrada neste aparelho.")
     } catch (_: GoogleIdTokenParsingException) {
         GoogleResult.Error("Não foi possível ler a resposta do Google.")
     } catch (e: GetCredentialException) {
-        GoogleResult.Error(e.message ?: "Falha no login com Google.")
+        android.util.Log.w("GoogleSignIn", "falhou: ${e.type}", e)
+        GoogleResult.Error("Não foi possível entrar com o Google. Tente de novo.")
     }
 }

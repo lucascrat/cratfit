@@ -12,3 +12,7 @@
 -keepclassmembers class com.fitcrat.app.** {
     *** Companion;
 }
+
+# login com Google (Credential Manager carrega o provedor por reflexao)
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }
