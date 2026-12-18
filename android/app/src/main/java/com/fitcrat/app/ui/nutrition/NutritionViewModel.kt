@@ -8,7 +8,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.fitcrat.app.FitCratApp
+import com.fitcrat.app.data.ActivityRepository
 import com.fitcrat.app.data.AnalysisDto
+import com.fitcrat.app.data.CreateActivityRequest
+import com.fitcrat.app.data.ProfileRepository
+import com.fitcrat.app.data.SaveResult
+import com.fitcrat.app.nutrition.DayBalance
+import com.fitcrat.app.nutrition.HistoryMath
+import com.fitcrat.app.nutrition.TrendSummary
 import com.fitcrat.app.data.AnalysisItem
 import com.fitcrat.app.data.FoodDto
 import com.fitcrat.app.data.GoalsRequest
@@ -47,7 +54,14 @@ data class NutritionUi(
     val goals: Goals = Goals(),
     val goalsSaved: Boolean = false,
     val loading: Boolean = false,
+    /** Calorias gastas em exercícios no dia mostrado. */
+    val exerciseKcal: Int = 0,
+    /** Gasto de um dia sem exercício (pelo perfil); null se o perfil estiver incompleto. */
+    val restingKcal: Int? = null,
+    /** Últimos 30 dias, do mais recente ao mais antigo. */
+    val history: List<DayBalance> = emptyList(),
 ) {
+    val trend: TrendSummary get() = HistoryMath.summary(history)
     val totals: Totals get() = NutritionMath.totals(meals)
     val isToday: Boolean get() = date == LocalDate.now()
 }
@@ -56,6 +70,8 @@ data class NutritionUi(
 class NutritionViewModel(
     private val appContext: Context,
     private val repo: NutritionRepository,
+    private val profiles: ProfileRepository,
+    private val activities: ActivityRepository,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(NutritionUi())
@@ -127,20 +143,63 @@ class NutritionViewModel(
             }
             _ui.update { it.copy(loading = false) }
         }
+        loadHistory()
     }
 
-    fun changeDay(delta: Long) {
-        val next = _ui.value.date.plusDays(delta)
-        if (next.isAfter(LocalDate.now())) return
-        _ui.update { it.copy(date = next, meals = emptyList(), waterMl = 0) }
+    fun changeDay(delta: Long) = goTo(_ui.value.date.plusDays(delta))
+
+    fun goToday() = goTo(LocalDate.now())
+
+    fun goTo(date: LocalDate) {
+        if (date.isAfter(LocalDate.now()) || date == _ui.value.date) return
+        _ui.update { it.copy(date = date, meals = emptyList(), waterMl = 0, exerciseKcal = 0) }
         load()
     }
 
-    fun goToday() {
-        if (_ui.value.isToday) return
-        _ui.update { it.copy(date = LocalDate.now(), meals = emptyList(), waterMl = 0) }
-        load()
+    // ---- histórico e balanço de calorias ----
+    private var historyJob: Job? = null
+    private fun loadHistory() {
+        val day = _ui.value.date
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
+            val profile = profiles.profile.value ?: profiles.load().getOrNull()
+            val today = LocalDate.now()
+            val resting = HistoryMath.restingSpend(profile, today)
+            repo.history(today.minusDays(HISTORY_DAYS - 1L), today).onSuccess { data ->
+                _ui.update { it.copy(restingKcal = resting, history = HistoryMath.days(data, resting, today, HISTORY_DAYS)) }
+            }
+            repo.history(day, day).onSuccess { data ->
+                if (_ui.value.date == day) _ui.update { it.copy(exerciseKcal = data.firstOrNull()?.exercise_kcal ?: 0) }
+            }
+        }
     }
+
+    /** Lança um exercício esquecido no dia mostrado (fica privado, fora do feed). */
+    fun addExercise(type: String, label: String, minutes: Int, kcal: Int, onDone: () -> Unit) {
+        if (_saving.value) return
+        val day = _ui.value.date
+        val at = if (day == LocalDate.now()) null
+        else day.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toString()
+        viewModelScope.launch {
+            _saving.value = true
+            val result = activities.save(
+                CreateActivityRequest(
+                    title = label, type = type, distance_km = 0.0, duration_seconds = minutes * 60,
+                    pace = "", calories = kcal, elevation_gain_m = 0.0, route_data = emptyList(),
+                    is_public = false, performed_at = at,
+                ),
+            )
+            when (result) {
+                is SaveResult.Sent -> { _message.value = "$label adicionado"; onDone(); load() }
+                SaveResult.Queued -> { _message.value = "Sem internet: será enviado depois"; onDone() }
+                is SaveResult.Failed -> _message.value = "Não foi possível adicionar: ${result.message}"
+            }
+            _saving.value = false
+        }
+    }
+
+    /** Peso do perfil, para estimar as calorias do exercício. */
+    val weightKg: Double get() = profiles.profile.value?.weight_kg ?: 70.0
 
     // ---- água (otimista; grava 500 ms depois do último toque) ----
     private var waterJob: Job? = null
@@ -271,12 +330,13 @@ class NutritionViewModel(
     }
 
     companion object {
+        const val HISTORY_DAYS = 30
         fun formatPortions(p: Double): String = if (p % 1.0 == 0.0) p.toInt().toString() else "%.1f".format(java.util.Locale.US, p)
 
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                NutritionViewModel(app.applicationContext, app.container.nutrition)
+                NutritionViewModel(app.applicationContext, app.container.nutrition, app.container.profile, app.container.activities)
             }
         }
     }

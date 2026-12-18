@@ -42,7 +42,11 @@ async function visibleActivity(id, userId) {
 router.post('/', requireAuth, async (req, res, next) => {
     try {
         const { title, type, distance_km, duration_seconds, pace, calories, elevation_gain_m,
-            route_data, map_image_url, is_public, description, effort_level, notes, best_efforts } = req.body;
+            route_data, map_image_url, is_public, description, effort_level, notes, best_efforts, performed_at } = req.body;
+
+        // Exercício esquecido lançado depois: aceita uma data passada (até 1 ano).
+        const when = typeof performed_at === 'string' ? Date.parse(performed_at) : NaN;
+        const backdated = when < Date.now() && when > Date.now() - 366 * 86_400_000 ? new Date(when).toISOString() : null;
 
         // Melhores esforços: os do app (usam o tempo em movimento) ou calculados aqui pela rota.
         let efforts = {};
@@ -52,11 +56,11 @@ router.post('/', requireAuth, async (req, res, next) => {
 
         const result = await query(
             `INSERT INTO activities (user_id, title, type, distance_km, duration_seconds, pace, calories,
-             elevation_gain_m, route_data, map_image_url, is_public, description, effort_level, notes, best_efforts)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
+             elevation_gain_m, route_data, map_image_url, is_public, description, effort_level, notes, best_efforts, created_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,COALESCE($16::timestamptz, NOW())) RETURNING *`,
             [req.user.id, title, type, distance_km, duration_seconds, pace, calories,
              elevation_gain_m, route_data ? JSON.stringify(route_data) : null,
-             map_image_url, is_public ?? true, description, effort_level, notes, JSON.stringify(efforts)]
+             map_image_url, is_public ?? true, description, effort_level, notes, JSON.stringify(efforts), backdated]
         );
 
         res.status(201).json({ data: result.rows[0], error: null });

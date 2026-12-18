@@ -494,6 +494,45 @@ router.get('/calendar', requireAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+// GET /nutrition/history?start=&end=&tz=-180
+// Por dia: calorias comidas (diário) e gastas em exercícios (atividades e treinos).
+// tz = minutos do fuso do aparelho em relação ao UTC, para o exercício cair no dia certo.
+router.get('/history', requireAuth, async (req, res, next) => {
+    try {
+        const DAY = /^\d{4}-\d{2}-\d{2}$/;
+        const { start, end } = req.query;
+        if (!DAY.test(start) || !DAY.test(end) || isNaN(Date.parse(start)) || isNaN(Date.parse(end))) {
+            return res.status(400).json({ error: 'start and end are required (YYYY-MM-DD)' });
+        }
+        const span = (Date.parse(end) - Date.parse(start)) / 86_400_000;
+        if (span < 0 || span > 366) return res.status(400).json({ error: 'invalid range' });
+        const tz = Math.max(-840, Math.min(840, parseInt(req.query.tz, 10) || 0));
+
+        const food = await query(
+            `SELECT m.date::text AS date, COALESCE(SUM(mi.calories), 0)::int AS calories
+             FROM meals m JOIN meal_items mi ON mi.meal_id = m.id
+             WHERE m.user_id = $1 AND m.date BETWEEN $2::date AND $3::date
+             GROUP BY m.date`,
+            [req.user.id, start, end]
+        );
+        const exercise = await query(
+            `SELECT day::text AS date, COALESCE(SUM(calories), 0)::int AS calories, COUNT(*)::int AS workouts
+             FROM (SELECT ((created_at AT TIME ZONE 'UTC') + make_interval(mins => $4::int))::date AS day, calories
+                   FROM activities WHERE user_id = $1) a
+             WHERE day BETWEEN $2::date AND $3::date
+             GROUP BY day`,
+            [req.user.id, start, end, tz]
+        );
+
+        const days = {};
+        const day = d => (days[d] ||= { date: d, calories_in: 0, exercise_kcal: 0, workouts: 0 });
+        for (const r of food.rows) day(r.date).calories_in = r.calories;
+        for (const r of exercise.rows) Object.assign(day(r.date), { exercise_kcal: r.calories, workouts: r.workouts });
+
+        res.json({ data: Object.values(days).sort((a, b) => a.date.localeCompare(b.date)), error: null });
+    } catch (err) { next(err); }
+});
+
 // GET /nutrition/history/streak — consecutive days with meals logged
 router.get('/history/streak', requireAuth, async (req, res, next) => {
     try {

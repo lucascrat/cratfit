@@ -70,6 +70,8 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var addMeal by rememberSaveable { mutableStateOf(NutritionMath.mealForHour(java.time.LocalTime.now().hour)) }
     var goalsOpen by rememberSaveable { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
+    var exerciseOpen by rememberSaveable { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<MealItemDto?>(null) }
     var addMode by rememberSaveable { mutableStateOf("ai") }
     var autoCamera by rememberSaveable { mutableStateOf(false) }
@@ -109,6 +111,8 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
             item { com.fitcrat.app.ui.components.SnapMealBanner(onClick = ::openSnap) }
             item { SummaryCard(ui.totals.calories, ui.goals.calories, ui.totals.protein, ui.goals.protein, ui.totals.carbs, ui.goals.carbs, ui.totals.fats, ui.goals.fats, ui.goalsSaved) { goalsOpen = true } }
             item { WaterCard(ui.waterMl, ui.goals.waterMl, vm::addWater) }
+            item { ExerciseCard(ui.exerciseKcal) { exerciseOpen = true } }
+            item { TrendCard(ui.trend, ui.restingKcal != null) { historyOpen = true } }
 
             val byName = ui.meals.groupBy { it.name ?: "Refeição" }
             val names = NutritionMath.MEAL_ORDER + byName.keys.filter { it !in NutritionMath.MEAL_ORDER }
@@ -136,6 +140,16 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
 
     if (addOpen) AddFoodSheet(vm, initialMeal = addMeal, onDismiss = { addOpen = false; autoCamera = false }, initialMode = addMode, autoCamera = autoCamera)
     if (goalsOpen) GoalsDialog(vm, ui.goals, onDismiss = { goalsOpen = false })
+    if (historyOpen) HistoryDialog(
+        ui.history, ui.trend, ui.restingKcal != null,
+        onPick = { historyOpen = false; vm.goTo(it) },
+        onDismiss = { historyOpen = false },
+    )
+    if (exerciseOpen) AddExerciseDialog(
+        vm.weightKg,
+        onAdd = { type, label, minutes, kcal -> vm.addExercise(type, label, minutes, kcal) { exerciseOpen = false } },
+        onDismiss = { exerciseOpen = false },
+    )
 
     toDelete?.let { item ->
         AlertDialog(

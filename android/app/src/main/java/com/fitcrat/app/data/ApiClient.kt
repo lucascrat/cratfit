@@ -64,6 +64,9 @@ interface FitcratApi {
     @DELETE("nutrition/meals/items/{id}")
     suspend fun deleteMealItem(@Path("id") id: String): retrofit2.Response<Envelope<JsonElement>>
 
+    @GET("nutrition/history")
+    suspend fun nutritionHistory(@Query("start") start: String, @Query("end") end: String, @Query("tz") tz: Int): retrofit2.Response<Envelope<List<HistoryDayDto>>>
+
     @GET("nutrition/goals")
     suspend fun goals(): retrofit2.Response<Envelope<GoalsDto>>
 

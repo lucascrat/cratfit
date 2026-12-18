@@ -28,6 +28,11 @@ class NutritionRepository(private val client: ApiClient) {
 
     suspend fun deleteItem(id: String): Result<Unit> = api { client.api.deleteMealItem(id) }.map { }
 
+    suspend fun history(start: LocalDate, end: LocalDate): Result<List<HistoryDayDto>> = api {
+        val tz = java.time.ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds / 60
+        client.api.nutritionHistory(iso(start), iso(end), tz)
+    }.map { it.data.orEmpty() }
+
     /** Metas salvas, ou null se o usuário ainda não definiu. */
     suspend fun goals(): Result<GoalsDto?> = api { client.api.goals() }.map { it.data }
 

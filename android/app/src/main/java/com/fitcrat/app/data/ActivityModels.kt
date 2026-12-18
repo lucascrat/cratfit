@@ -30,6 +30,8 @@ data class CreateActivityRequest(
     val notes: String? = null,
     /** Melhores esforços desta atividade: Effort.name -> segundos. */
     val best_efforts: Map<String, Int>? = null,
+    /** Só para exercício esquecido lançado em um dia passado (ISO-8601). */
+    val performed_at: String? = null,
 )
 
 /** Uma conquista da atividade: posição (1 = recorde) do melhor esforço numa distância, até aquele dia. */

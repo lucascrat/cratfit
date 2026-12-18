@@ -51,6 +51,15 @@ data class DailyMealsResponse(
     val water: Int = 0,
 )
 
+/** Um dia do histórico (GET /nutrition/history). */
+@Serializable
+data class HistoryDayDto(
+    val date: String,
+    val calories_in: Int = 0,
+    val exercise_kcal: Int = 0,
+    val workouts: Int = 0,
+)
+
 @Serializable
 data class GoalsDto(
     val daily_calories_target: Int? = null,
