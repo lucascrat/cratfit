@@ -3,7 +3,13 @@ const jwt = require('jsonwebtoken');
 const { query } = require('../config/database');
 
 // ─── Regras do freemium ─────────────────────────────────────────────────────
-const REWARD_COINS = parseInt(process.env.REWARD_COINS || '3', 10);          // moedas por vídeo premiado
+const REWARD_COINS = parseInt(process.env.REWARD_COINS || '3', 10);          // intersticial premiado (e app antigo)
+const REWARD_COINS_FULL = parseInt(process.env.REWARD_COINS_FULL || '5', 10); // vídeo premiado completo
+// Blocos do AdMob (número depois da barra; não é segredo): dizem quanto vale o vídeo que o Google confirmou.
+const FULL_AD_UNIT = process.env.ADMOB_REWARDED_UNIT || '4511138683';
+/** Moedas por formato. Formato ausente ou desconhecido vale o menor prêmio. */
+const rewardFor = (kind) => (kind === 'rewarded' ? REWARD_COINS_FULL : REWARD_COINS);
+const kindOfAdUnit = (adUnit) => (String(adUnit || '').split('/').pop() === FULL_AD_UNIT ? 'rewarded' : 'rewarded_interstitial');
 const REWARD_DAILY_MAX = parseInt(process.env.REWARD_DAILY_MAX || '15', 10);  // vídeos pagos por dia
 // Com '1', só o AdMob (verificação do lado do servidor) dá moedas; o aviso do app não vale.
 const REQUIRE_SSV = process.env.REWARD_REQUIRE_SSV === '1';
@@ -24,6 +30,7 @@ async function getWallet(userId) {
         premium,
         premium_until: u.premium_until,
         reward_amount: REWARD_COINS,
+        reward_amount_full: REWARD_COINS_FULL,
         product_id: PREMIUM_PRODUCT_ID,
         require_ssv: REQUIRE_SSV,
         free_ai: FREE_AI,
@@ -55,7 +62,7 @@ async function chargeCoin(req, res, reason) {
         if (w.premium) { setWalletHeaders(res, w); return true; }
         setWalletHeaders(res, w);
         res.status(402).json({
-            error: `Você está sem moedas. Assista um vídeo premiado para ganhar ${REWARD_COINS} moedas ou assine o Premium.`,
+            error: `Você está sem moedas. Assista um vídeo premiado para ganhar até ${REWARD_COINS_FULL} moedas ou assine o Premium.`,
             code: 'no_coins',
             data: w,
         });
@@ -74,16 +81,23 @@ async function chargeCoin(req, res, reason) {
 }
 
 /** Credita um vídeo premiado uma única vez por nonce. Retorna true se creditou agora. */
-async function grantReward(userId, nonce, source, transactionId = null) {
+async function grantReward(userId, nonce, source, kind, transactionId = null) {
+    const amount = rewardFor(kind);
     const ins = await query(
         `INSERT INTO coin_rewards (user_id, nonce, transaction_id, source, amount)
          VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id`,
-        [userId, nonce, transactionId, source, REWARD_COINS]
+        [userId, nonce, transactionId, source, amount]
     );
     if (!ins.rows[0]) return false;
-    await query('UPDATE users SET coins = coins + $2 WHERE id = $1', [userId, REWARD_COINS]);
-    await query('INSERT INTO coin_ledger (user_id, delta, reason) VALUES ($1, $2, $3)', [userId, REWARD_COINS, `reward:${source}`]);
+    await query('UPDATE users SET coins = coins + $2 WHERE id = $1', [userId, amount]);
+    await query('INSERT INTO coin_ledger (user_id, delta, reason) VALUES ($1, $2, $3)', [userId, amount, `reward:${source}`]);
     return true;
+}
+
+/** Quanto este vídeo já pagou a este usuário (null se ainda não pagou). */
+async function rewardPaid(userId, nonce) {
+    const r = await query('SELECT amount FROM coin_rewards WHERE nonce = $1 AND user_id = $2', [nonce, userId]);
+    return r.rows[0] ? r.rows[0].amount : null;
 }
 
 async function rewardsToday(userId) {
@@ -249,6 +263,6 @@ async function refreshExpired(userId) {
 
 module.exports = {
     REWARD_COINS, REWARD_DAILY_MAX, REQUIRE_SSV,
-    getWallet, setWalletHeaders, chargeCoin, grantReward, rewardsToday,
+    getWallet, setWalletHeaders, chargeCoin, grantReward, rewardPaid, rewardsToday, kindOfAdUnit,
     verifyAdmobCallback, verifySubscription, refreshExpired, accountHash,
 };

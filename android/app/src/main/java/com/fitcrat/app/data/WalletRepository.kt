@@ -9,16 +9,19 @@ data class WalletDto(
     val premium: Boolean = false,
     val premium_until: String? = null,
     val reward_amount: Int = 3,
+    val reward_amount_full: Int = 5,
     val product_id: String? = null,
     val require_ssv: Boolean = false,
     /** IA liberada sem moedas (fase antes de os anuncios estarem ativos). */
     val free_ai: Boolean = false,
     val granted: Boolean? = null,
     val pending: Boolean? = null,
+    /** Moedas que este vídeo pagou. */
+    val earned: Int? = null,
 )
 
 @Serializable
-data class RewardClaimRequest(val nonce: String)
+data class RewardClaimRequest(val nonce: String, val kind: String)
 
 @Serializable
 data class VerifySubscriptionRequest(val purchase_token: String)
@@ -34,8 +37,8 @@ class WalletRepository(private val client: ApiClient) {
 
     suspend fun wallet(): Result<WalletDto> = call { client.api.wallet() }
 
-    suspend fun claim(nonce: String): ClaimResult = try {
-        val r = client.api.claimReward(RewardClaimRequest(nonce))
+    suspend fun claim(nonce: String, kind: String): ClaimResult = try {
+        val r = client.api.claimReward(RewardClaimRequest(nonce, kind))
         val body = r.body()?.data
         when {
             r.code() == 202 && body != null -> ClaimResult.Pending(body)

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.fitcrat.app.monetization.AdPacing
+import com.fitcrat.app.ui.monetization.NativeAdCard
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -172,7 +175,8 @@ private fun FeedList(vm: SocialViewModel, following: Boolean, onOpenUser: (Strin
                         )
                     }
                 }
-                items(s.items, key = { it.id }) { item ->
+                itemsIndexed(s.items, key = { _, p -> p.id }) { i, item ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PostCard(
                         item, isMine = item.user_id == vm.myId,
                         onLike = { vm.toggleLike(item) },
@@ -183,6 +187,8 @@ private fun FeedList(vm: SocialViewModel, following: Boolean, onOpenUser: (Strin
                         onDelete = { vm.unpublish(item) },
                         onOpen = { onOpenActivity(item.id) },
                     )
+                    AdPacing.nativeSlotAfter(i)?.let { NativeAdCard((if (following) "seguindo-" else "feed-") + it % 3) }
+                    }
                 }
                 if (s.loadingMore) item("mais") { Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }
                 if (s.end && s.items.isNotEmpty()) item("fim") {

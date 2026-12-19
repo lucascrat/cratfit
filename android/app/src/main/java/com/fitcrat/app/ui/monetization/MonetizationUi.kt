@@ -5,6 +5,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,11 +69,18 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fitcrat.app.BuildConfig
 import com.fitcrat.app.FitCratApp
+import com.fitcrat.app.R
+import com.fitcrat.app.monetization.Ads
 import com.fitcrat.app.monetization.Monetization
+import com.fitcrat.app.monetization.RewardKind
 import com.fitcrat.app.monetization.RewardOutcome
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.nativead.MediaView
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdView
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -165,8 +177,8 @@ fun PrivacyLinks() {
             val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/termos"
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }) { Text("Termos de uso") }
-        if (com.fitcrat.app.monetization.RewardedAds.needsPrivacyOptions(context)) {
-            TextButton(onClick = { context.findActivity()?.let(com.fitcrat.app.monetization.RewardedAds::showPrivacyOptions) }) {
+        if (Ads.needsPrivacyOptions(context)) {
+            TextButton(onClick = { context.findActivity()?.let(Ads::showPrivacyOptions) }) {
                 Text("Opções de privacidade dos anúncios")
             }
         }
@@ -185,7 +197,9 @@ fun MonetizationHost() {
     LaunchedEffect(billingMsg) {
         billingMsg?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); mon.billing.clearMessage() }
     }
+    val shortOffer by mon.shortOffer.collectAsStateWithLifecycle()
     prompt?.let { CoinPromptDialog(mon, it.feature, it.outOfCoins) }
+    if (shortOffer) ShortOfferDialog(mon)
     if (premiumOpen) PremiumDialog(mon)
 }
 
@@ -194,9 +208,25 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val wallet by mon.wallet.collectAsStateWithLifecycle()
-    var loading by remember { mutableStateOf(false) }
+    var watching by remember { mutableStateOf<RewardKind?>(null) }
+    val loading = watching != null
     var error by remember { mutableStateOf<String?>(null) }
-    val amount = mon.rewardAmount
+    val full = mon.rewardAmount(RewardKind.Full)
+    val short = mon.rewardAmount(RewardKind.Short)
+    LaunchedEffect(Unit) { RewardKind.entries.forEach { Ads.preloadReward(context, it) } }
+    val watch: (RewardKind) -> Unit = { kind ->
+        context.findActivity()?.let { activity ->
+            watching = kind; error = null
+            scope.launch {
+                when (val r = mon.watchRewarded(activity, kind)) {
+                    is RewardOutcome.Earned -> { toastEarned(context, r); mon.completePrompt() }
+                    RewardOutcome.NotWatched -> error = "Assista o vídeo até o fim para ganhar as moedas."
+                    is RewardOutcome.Failed -> error = r.message
+                }
+                watching = null
+            }
+        }
+    }
 
     Dialog(onDismissRequest = { if (!loading) mon.dismissPrompt() }) {
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
@@ -216,7 +246,7 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                         }
                         if (feature != null) append("Para usar $feature, ")
                         append(if (feature != null) "assista" else "Assista")
-                        append(" um vídeo curto e ganhe $amount moedas. Cada uso da IA custa 1 moeda.")
+                        append(" um vídeo e ganhe até $full moedas. Cada uso da IA custa 1 moeda.")
                     },
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -229,31 +259,32 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                     Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(18.dp))
-                if (BuildConfig.ADS_ENABLED) Button(
-                    onClick = {
-                        val activity = context.findActivity() ?: return@Button
-                        loading = true; error = null
-                        scope.launch {
-                            when (val r = mon.watchRewarded(activity)) {
-                                is RewardOutcome.Earned -> {
-                                    Toast.makeText(context, "+${r.amount} moedas! Saldo: ${r.coins}", Toast.LENGTH_SHORT).show()
-                                    mon.completePrompt()
-                                }
-                                RewardOutcome.NotWatched -> error = "Assista o vídeo até o fim para ganhar as moedas."
-                                is RewardOutcome.Failed -> error = r.message
-                            }
-                            loading = false
+                if (BuildConfig.ADS_ENABLED) {
+                    Button(
+                        onClick = { watch(RewardKind.Full) },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF3D2A00)),
+                    ) {
+                        if (watching == RewardKind.Full) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color(0xFF3D2A00))
+                        else {
+                            Icon(Icons.Filled.PlayCircle, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Assistir vídeo: +$full moedas", fontWeight = FontWeight.Bold)
                         }
-                    },
-                    enabled = !loading,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF3D2A00)),
-                ) {
-                    if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color(0xFF3D2A00))
-                    else {
-                        Icon(Icons.Filled.PlayCircle, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Assistir vídeo e ganhar +$amount", fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { watch(RewardKind.Short) },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        if (watching == RewardKind.Short) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = GoldDark)
+                        else {
+                            CoinDot(18)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Anúncio curto: +$short moedas")
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -267,6 +298,44 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                     Text("Premium sem anúncios • $FALLBACK_PRICE/mês")
                 }
                 TextButton(onClick = mon::dismissPrompt, enabled = !loading) { Text("Agora não") }
+            }
+        }
+    }
+}
+
+private fun toastEarned(context: Context, r: RewardOutcome.Earned) =
+    Toast.makeText(context, "+${r.amount} moedas! Saldo: ${r.coins}", Toast.LENGTH_SHORT).show()
+
+/** Aviso exigido pelo AdMob antes do intersticial premiado: diz o prêmio, conta 5 s e deixa recusar. */
+@Composable
+private fun ShortOfferDialog(mon: Monetization) {
+    val context = LocalContext.current
+    val amount = mon.rewardAmount(RewardKind.Short)
+    var left by remember { mutableIntStateOf(5) }
+    LaunchedEffect(Unit) {
+        while (left > 0) { delay(1000); left-- }
+        val activity = context.findActivity()
+        if (activity != null) when (val r = mon.watchRewarded(activity, RewardKind.Short)) {
+            is RewardOutcome.Earned -> toastEarned(context, r)
+            is RewardOutcome.Failed -> Toast.makeText(context, r.message, Toast.LENGTH_SHORT).show()
+            RewardOutcome.NotWatched -> Unit
+        }
+        mon.dismissShortOffer()
+    }
+    Dialog(onDismissRequest = { if (left > 0) mon.dismissShortOffer() }) {
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                CoinDot(56)
+                Spacer(Modifier.height(12.dp))
+                Text("Ganhe +$amount moedas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(6.dp))
+                Text("Assista um anúncio curto até o fim e use as moedas na IA.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(14.dp))
+                if (left > 0) {
+                    Text("O anúncio começa em ${left}s", fontWeight = FontWeight.Bold, color = GoldDark)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = mon::dismissShortOffer, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Não, obrigado") }
+                } else CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp, color = Gold)
             }
         }
     }
@@ -341,7 +410,7 @@ private fun PremiumDialog(mon: Monetization) {
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "No plano grátis: cada uso da IA custa 1 moeda; vídeo premiado dá ${mon.rewardAmount} moedas.",
+                        "No plano grátis: cada uso da IA custa 1 moeda; vídeo premiado dá até ${mon.rewardAmount(RewardKind.Full)} moedas.",
                         style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center,
                     )
                 }
@@ -373,8 +442,10 @@ private fun Benefit(icon: ImageVector, title: String, text: String) {
 fun AdBanner(modifier: Modifier = Modifier) {
     val mon = rememberMonetization()
     val wallet by mon.wallet.collectAsStateWithLifecycle()
-    if (!BuildConfig.ADS_ENABLED || wallet == null || wallet?.premium == true) return
-    BoxWithConstraints(modifier.fillMaxWidth().background(Color.White), contentAlignment = Alignment.Center) {
+    val ready by Ads.ready.collectAsStateWithLifecycle()
+    if (!BuildConfig.ADS_ENABLED || !ready || wallet == null || wallet?.premium == true) return
+    // respiro embaixo: o banner não pode ficar colado nos botões das abas
+    BoxWithConstraints(modifier.fillMaxWidth().background(Color.White).padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
         val widthDp = maxWidth.value.toInt()
         AndroidView(
             factory = { ctx ->
@@ -387,6 +458,42 @@ fun AdBanner(modifier: Modifier = Modifier) {
             onRelease = { it.destroy() },
         )
     }
+}
+
+/** Anúncio nativo no meio de uma lista. [slot] identifica a posição; sem anúncio disponível, não ocupa espaço. */
+@Composable
+fun NativeAdCard(slot: String, modifier: Modifier = Modifier) {
+    val mon = rememberMonetization()
+    val wallet by mon.wallet.collectAsStateWithLifecycle()
+    val ready by Ads.ready.collectAsStateWithLifecycle()
+    if (!BuildConfig.ADS_ENABLED || wallet == null || wallet?.premium == true) return
+    val context = LocalContext.current
+    var ad by remember(slot) { mutableStateOf(Ads.cachedNative(slot)) }
+    LaunchedEffect(slot, ready) { if (ready && ad == null) ad = Ads.native(context, slot) }
+    val current = ad ?: return
+    AndroidView(
+        modifier = modifier.fillMaxWidth(),
+        factory = { LayoutInflater.from(it).inflate(R.layout.ad_native, null) as NativeAdView },
+        update = { if (it.tag !== current) { it.tag = current; bindNative(it, current) } },
+        onRelease = { it.destroy() },
+    )
+}
+
+private fun bindNative(view: NativeAdView, ad: NativeAd) {
+    fun text(id: Int, value: String?): TextView = view.findViewById<TextView>(id).apply {
+        text = value.orEmpty()
+        visibility = if (value.isNullOrBlank()) View.GONE else View.VISIBLE
+    }
+    view.headlineView = text(R.id.ad_headline, ad.headline)
+    view.advertiserView = text(R.id.ad_advertiser, ad.advertiser ?: ad.store)
+    view.bodyView = text(R.id.ad_body, ad.body)
+    view.callToActionView = text(R.id.ad_cta, ad.callToAction)
+    view.iconView = view.findViewById<ImageView>(R.id.ad_icon).apply {
+        setImageDrawable(ad.icon?.drawable)
+        visibility = if (ad.icon?.drawable == null) View.GONE else View.VISIBLE
+    }
+    view.mediaView = view.findViewById<MediaView>(R.id.ad_media).apply { mediaContent = ad.mediaContent }
+    view.setNativeAd(ad)
 }
 
 private fun formatDate(iso: String?): String? = runCatching {

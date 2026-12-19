@@ -89,6 +89,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fitcrat.app.data.ActivityDto
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.fitcrat.app.monetization.AdPacing
+import com.fitcrat.app.ui.monetization.NativeAdCard
 import com.fitcrat.app.run.Effort
 import com.fitcrat.app.run.NewRecord
 import com.fitcrat.app.run.RecordsMath
@@ -294,7 +297,12 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
         if (runs.isEmpty() && !loading) {
             item { Text("Nenhuma atividade ainda. Bora começar!", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        items(runs, key = { it.id }) { HistoryItem(it) { onOpenActivity(it.id) } }
+        itemsIndexed(runs, key = { _, r -> r.id }) { i, r ->
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                HistoryItem(r) { onOpenActivity(r.id) }
+                AdPacing.nativeSlotAfter(i)?.let { NativeAdCard("corridas-${it % 2}") }
+            }
+        }
     }
 }
 

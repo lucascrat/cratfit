@@ -17,10 +17,23 @@ val apiBaseUrl: String = localProps.getProperty("api.baseUrl") ?: "https://fitcr
 val mapsApiKey: String = localProps.getProperty("maps.apiKey") ?: ""
 // Client ID do tipo Web (nao e segredo) usado como serverClientId no login com Google: android/local.properties (google.webClientId=...).
 val googleWebClientId: String = localProps.getProperty("google.webClientId") ?: ""
-// AdMob (nao sao segredos): sem valores em local.properties usa os IDs de TESTE do Google.
-val admobAppId: String = localProps.getProperty("admob.appId") ?: "ca-app-pub-3940256099942544~3347511713"
-val admobRewardedId: String = localProps.getProperty("admob.rewardedId") ?: "ca-app-pub-3940256099942544/5224354917"
-val admobBannerId: String = localProps.getProperty("admob.bannerId") ?: "ca-app-pub-3940256099942544/9214589741"
+// AdMob (IDs publicos, nao sao segredos). A versao de loja (release) usa os blocos reais; a de teste (debug) usa
+// os blocos de TESTE do Google: ver ou tocar nos proprios anuncios reais pode suspender a conta do AdMob.
+val admobAppId = "ca-app-pub-6105194579101073~2420161964"
+val admobReal = mapOf(
+    "BANNER" to "ca-app-pub-6105194579101073/7335933950",
+    "INTERSTITIAL" to "ca-app-pub-6105194579101073/4813556867",
+    "REWARDED_INTERSTITIAL" to "ca-app-pub-6105194579101073/7978418432", // 3 moedas
+    "REWARDED" to "ca-app-pub-6105194579101073/4511138683",              // 5 moedas
+    "NATIVE" to "ca-app-pub-6105194579101073/8621095460",
+)
+val admobTest = mapOf(
+    "BANNER" to "ca-app-pub-3940256099942544/9214589741",
+    "INTERSTITIAL" to "ca-app-pub-3940256099942544/1033173712",
+    "REWARDED_INTERSTITIAL" to "ca-app-pub-3940256099942544/5354046379",
+    "REWARDED" to "ca-app-pub-3940256099942544/5224354917",
+    "NATIVE" to "ca-app-pub-3940256099942544/2247696110",
+)
 // Assinatura do Google Play (id do produto criado no Play Console)
 val premiumProductId: String = localProps.getProperty("billing.premiumId") ?: "fitcrat_premium"
 
@@ -29,8 +42,6 @@ val keyProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.reader(Charsets.UTF_8).use { load(it) }
 }
-// Anuncios na versao de loja so com os IDs reais do AdMob (nunca mostrar anuncio de teste ao publico).
-val realAdIds = listOf("admob.appId", "admob.rewardedId", "admob.bannerId").all { !localProps.getProperty(it).isNullOrBlank() }
 
 android {
     namespace = "com.fitcrat.app"
@@ -49,8 +60,6 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
         manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
-        buildConfigField("String", "ADMOB_REWARDED_ID", "\"$admobRewardedId\"")
-        buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
         buildConfigField("String", "PREMIUM_PRODUCT_ID", "\"$premiumProductId\"")
     }
 
@@ -66,9 +75,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            admobTest.forEach { (k, v) -> buildConfigField("String", "ADMOB_${k}_ID", "\"$v\"") }
+        }
         release {
+            admobReal.forEach { (k, v) -> buildConfigField("String", "ADMOB_${k}_ID", "\"$v\"") }
             signingConfig = signingConfigs.findByName("release")
-            buildConfigField("boolean", "ADS_ENABLED", realAdIds.toString())
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

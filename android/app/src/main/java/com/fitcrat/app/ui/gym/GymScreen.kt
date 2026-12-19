@@ -64,10 +64,12 @@ import com.fitcrat.app.data.ActivityDto
 import com.fitcrat.app.data.ExerciseDto
 import com.fitcrat.app.gym.GymMath
 import com.fitcrat.app.gym.WorkoutDraft
+import com.fitcrat.app.monetization.AdPacing
+import com.fitcrat.app.ui.monetization.NativeAdCard
 import kotlinx.coroutines.delay
 
 @Composable
-fun GymScreen(vm: GymViewModel = viewModel(factory = GymViewModel.Factory)) {
+fun GymScreen(onWorkoutSaved: () -> Unit = {}, vm: GymViewModel = viewModel(factory = GymViewModel.Factory)) {
     val draft by vm.draft.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -85,7 +87,7 @@ fun GymScreen(vm: GymViewModel = viewModel(factory = GymViewModel.Factory)) {
                 }
             }
             when (tab) {
-                0 -> ActiveWorkout(vm, draft, onPick = { tab = 1 })
+                0 -> ActiveWorkout(vm, draft, onPick = { tab = 1 }, onSaved = onWorkoutSaved)
                 1 -> Library(vm, hasWorkout = draft != null, onAdded = { tab = 0 })
                 else -> History(vm)
             }
@@ -97,7 +99,7 @@ fun GymScreen(vm: GymViewModel = viewModel(factory = GymViewModel.Factory)) {
 // ---------------------------------------------------------------- treino ativo
 
 @Composable
-private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> Unit) {
+private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> Unit, onSaved: () -> Unit) {
     val saving by vm.saving.collectAsStateWithLifecycle()
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
@@ -172,7 +174,7 @@ private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> 
         }
 
         Button(
-            onClick = { vm.finish(onSaved = {}) },
+            onClick = { vm.finish(onSaved) },
             enabled = !saving,
             modifier = Modifier.fillMaxWidth().padding(12.dp).height(52.dp),
         ) {
@@ -320,7 +322,12 @@ private fun History(vm: GymViewModel) {
         return
     }
     LazyColumn(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(history, key = { it.id }) { a -> HistoryCard(a) }
+        itemsIndexed(history, key = { _, a -> a.id }) { i, a ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HistoryCard(a)
+                AdPacing.nativeSlotAfter(i)?.let { NativeAdCard("treinos-${it % 2}") }
+            }
+        }
     }
 }
 
