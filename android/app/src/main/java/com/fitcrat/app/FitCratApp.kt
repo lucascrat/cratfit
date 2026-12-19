@@ -36,6 +36,7 @@ class AppContainer(context: Context) {
     val auth = AuthRepository(apiClient, tokens)
     val activities = ActivityRepository(apiClient, PendingActivityStore(context, json))
     val runTracker = RunTracker()
+    val coach = com.fitcrat.app.data.CoachRepository(context, json, apiClient, activities) { auth.user.value?.id }
     private val runCheckpoint = com.fitcrat.app.data.RunCheckpointStore(java.io.File(context.filesDir, "run"), json)
     /** Havia uma atividade interrompida (app fechado no meio): a tela principal avisa. */
     val runRecovered = kotlinx.coroutines.flow.MutableStateFlow(false)

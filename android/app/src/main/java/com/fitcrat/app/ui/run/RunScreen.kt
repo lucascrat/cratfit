@@ -135,7 +135,7 @@ private val Warn = Color(0xFFF59E0B)
 private val Stop = Color(0xFFDC2626)
 
 @Composable
-fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) -> Unit = {}, onOpenFeed: () -> Unit = {}, vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
+fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) -> Unit = {}, onOpenFeed: () -> Unit = {}, onOpenCoach: () -> Unit = {}, vm: RunViewModel = viewModel(factory = RunViewModel.Factory)) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -143,6 +143,12 @@ fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) ->
     LaunchedEffect(Unit) { vm.refresh() }
     LaunchedEffect(message) {
         message?.let { snackbar.showSnackbar(it); vm.clearMessage() }
+    }
+
+    // Treino escolhido com outra atividade aberta: avisa em vez de começar sozinho depois.
+    val armed by vm.armed.collectAsStateWithLifecycle()
+    LaunchedEffect(armed?.id, state.phase) {
+        if (armed != null && state.phase != RunPhase.Idle) { vm.disarm(); vm.showMessage("Termine a atividade aberta antes de começar o treino.") }
     }
 
     // Mantém a tela acesa enquanto grava.
@@ -164,7 +170,7 @@ fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) ->
             label = "run-phase",
         ) { target ->
             when (target) {
-                0 -> IdleContent(vm, onOpenProgress, onOpenActivity, onOpenFeed)
+                0 -> IdleContent(vm, onOpenProgress, onOpenActivity, onOpenFeed, onOpenCoach)
                 1 -> ActiveContent(state, vm)
                 else -> ReviewContent(state, vm)
             }
@@ -186,7 +192,7 @@ private fun typeIcon(type: String): ImageVector = when (type) {
 // ================================================================ início: esporte, ajustes, recordes, histórico
 
 @Composable
-private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOpenActivity: (String) -> Unit, onOpenFeed: () -> Unit) {
+private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOpenActivity: (String) -> Unit, onOpenFeed: () -> Unit, onOpenCoach: () -> Unit) {
     val type by vm.selectedType.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
@@ -208,8 +214,11 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) vm.start()
-        else vm.showMessage("Precisamos da localização precisa para gravar sua atividade.")
+        else { vm.disarm(); vm.showMessage("Precisamos da localização precisa para gravar sua atividade.") }
     }
+    // veio do Treinador com um treino escolhido: começa direto
+    val armed by vm.armed.collectAsStateWithLifecycle()
+    LaunchedEffect(armed?.id) { if (armed != null) launcher.launch(permissions) }
 
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
@@ -238,6 +247,8 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
 
         if (newRecords.isNotEmpty()) item { RecordsCelebration(newRecords, vm::dismissRecords) }
         lastRun?.let { last -> item { LastVideoCard(last.input.title) { vm.makeVideo(last.input, last.shot) } } }
+
+        item { com.fitcrat.app.ui.coach.CoachEntryCard(onOpenCoach) }
 
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -576,6 +587,7 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
     var confirmFinish by rememberSaveable { mutableStateOf(false) }
     val paused = s.phase == RunPhase.Paused
     val cycling = isCycling(s.type)
+    val guide by vm.guide.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize()) {
         RouteView(s.route, follow = true, modifier = Modifier.fillMaxSize(), bottomInset = 380.dp)
@@ -590,6 +602,7 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
                 }
                 GpsPill(s.gpsAccuracyM)
             }
+            guide?.takeIf { it.runId == s.id }?.let { GuideCard(it, s, vm::skipStep) }
             AnimatedVisibility(paused || s.autoPaused, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
                 Surface(shape = RoundedCornerShape(14.dp), color = Warn, contentColor = Color.White, shadowElevation = 6.dp) {
                     Text(
@@ -655,6 +668,45 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
             confirmButton = { TextButton(onClick = { confirmFinish = false; vm.finish() }) { Text("Finalizar") } },
             dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Continuar") } },
         )
+    }
+}
+
+/** Etapa atual do treino guiado: o que fazer, quanto falta e o ritmo pedido. */
+@Composable
+private fun GuideCard(g: com.fitcrat.app.run.coach.GuideState, s: RunState, onSkip: () -> Unit) {
+    val step = g.step
+    val color = when (step?.kind) {
+        com.fitcrat.app.run.coach.StepKind.Work -> Stop
+        null -> Color(0xFF7C3AED)
+        else -> Color(0xFF16A34A)
+    }
+    Surface(shape = RoundedCornerShape(20.dp), color = color, contentColor = Color.White, shadowElevation = 8.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (step == null) {
+                Text("Treino concluído! 🎉", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                Text("Pause e finalize para salvar no seu plano.")
+                return@Column
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        com.fitcrat.app.run.coach.CoachText.name(step, g.session.type) + if ((step.reps ?: 1) > 1) " ${step.rep} de ${step.reps}" else "",
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(g.remaining(s), fontSize = 34.sp, fontWeight = FontWeight.Black)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    com.fitcrat.app.run.coach.CoachText.paceRange(step)?.let { Text("Alvo: $it", fontWeight = FontWeight.SemiBold) }
+                    g.stepPace(s)?.let { Text("Agora: ${RunMath.formatPace(it)} /km") }
+                    TextButton(onClick = onSkip) { Text("Pular etapa", color = Color.White) }
+                }
+            }
+            LinearProgressIndicator(progress = { g.progress(s) }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f))
+            g.next?.let {
+                Spacer(Modifier.height(6.dp))
+                Text("Depois: ${com.fitcrat.app.run.coach.CoachText.name(it, g.session.type).lowercase()} • ${com.fitcrat.app.run.coach.CoachText.length(it)}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
     }
 }
 

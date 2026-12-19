@@ -40,6 +40,40 @@ router.put('/profile', requireAuth, async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
+// ─── Treinador de corrida: o app monta e adapta o plano; aqui só fica guardado na conta ───
+const COACH_MAX_BYTES = 64 * 1024;
+
+router.get('/coach', requireAuth, async (req, res, next) => {
+    try {
+        const r = await query('SELECT plan FROM coach_plans WHERE user_id = $1', [req.user.id]);
+        res.json({ data: r.rows[0]?.plan || null, error: null });
+    } catch (err) { next(err); }
+});
+
+router.put('/coach', requireAuth, async (req, res, next) => {
+    try {
+        const p = req.body;
+        const ok = p && typeof p === 'object' && !Array.isArray(p) && typeof p.goal === 'string' &&
+            Number.isInteger(p.level) && Array.isArray(p.days) && p.week && Array.isArray(p.week.sessions);
+        if (!ok) return res.status(400).json({ error: 'Plano inválido' });
+        const text = JSON.stringify(p);
+        if (Buffer.byteLength(text) > COACH_MAX_BYTES) return res.status(413).json({ error: 'Plano grande demais' });
+        await query(
+            `INSERT INTO coach_plans (user_id, plan) VALUES ($1, $2::jsonb)
+             ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, updated_at = NOW()`,
+            [req.user.id, text]
+        );
+        res.json({ data: { saved: true }, error: null });
+    } catch (err) { next(err); }
+});
+
+router.delete('/coach', requireAuth, async (req, res, next) => {
+    try {
+        await query('DELETE FROM coach_plans WHERE user_id = $1', [req.user.id]);
+        res.json({ data: { deleted: true }, error: null });
+    } catch (err) { next(err); }
+});
+
 // GET /training/plans?category=
 router.get('/plans', async (req, res, next) => {
     try {

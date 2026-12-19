@@ -80,12 +80,17 @@ class RunTrackingService : Service() {
         if (prefs.voiceCues && tts == null) {
             tts = TextToSpeech(this) { status ->
                 ttsReady = status == TextToSpeech.SUCCESS && tts?.let { com.fitcrat.app.voice.VoiceService.configure(it, this) } == true
+                if (ttsReady) waiting?.let { waiting = null; speak(it) }
             }
         }
+        val guide = (application as FitCratApp).container.coach.guide
         loop = scope.launch {
             var n = 0
             var announced = tracker.state.value.splits.size
             var wasAutoPaused = false
+            // começo do treino guiado: diz a primeira etapa
+            guide.state.value?.takeIf { it.runId == tracker.state.value.id && it.index == 0 && tracker.state.value.elapsedSec < 3 }
+                ?.let { speak("Treino de hoje: ${it.session.type.label}. " + com.fitcrat.app.run.coach.CoachText.say(it.session.steps.first())) }
             while (isActive) {
                 delay(1000)
                 tracker.tick()
@@ -93,8 +98,10 @@ class RunTrackingService : Service() {
                 if (!s.isActive) { stopSelf(); break }
                 if (s.splits.size > announced) {
                     announced = s.splits.size
-                    speak(VoiceCues.split(s))
+                    // no treino guiado com etapas, a voz é só a do treinador
+                    if (guide.state.value?.takeIf { it.runId == s.id && it.session.steps.size > 1 } == null) speak(VoiceCues.split(s))
                 }
+                if (s.phase == RunPhase.Running) guide.onTick(s).forEach(::speak)
                 if (s.autoPaused != wasAutoPaused) {
                     wasAutoPaused = s.autoPaused
                     speak(if (s.autoPaused) "Pausa automática" else "Retomando")
@@ -149,8 +156,11 @@ class RunTrackingService : Service() {
         )
     }
 
+    private var waiting: String? = null
+
     private fun speak(text: String) {
-        if (ttsReady && prefs.voiceCues) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "cue")
+        if (!prefs.voiceCues) return
+        if (ttsReady) tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "cue") else waiting = text // a voz demora a ligar: guarda a última frase
     }
 
     override fun onDestroy() {

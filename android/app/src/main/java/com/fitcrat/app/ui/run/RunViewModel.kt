@@ -31,7 +31,14 @@ class RunViewModel(
     private val records: com.fitcrat.app.data.RecordsStore,
     private val profile: com.fitcrat.app.data.ProfileRepository,
     private val social: com.fitcrat.app.data.SocialRepository,
+    private val coach: com.fitcrat.app.data.CoachRepository,
 ) : ViewModel() {
+
+    val guide = coach.guide.state
+    /** Treino do Treinador esperando começar. */
+    val armed = coach.armed.asStateFlow()
+    fun skipStep() { coach.guide.skip(tracker.state.value) }
+    fun disarm() { coach.armed.value = null }
 
     // ---------------------------------------------------------------- postar no feed ao terminar
 
@@ -176,7 +183,13 @@ class RunViewModel(
             val age = p.birth_date?.take(4)?.toIntOrNull()?.let { java.time.LocalDate.now().year - it }
             tracker.setBody(p.weight_kg, p.height_cm, age, p.gender?.let { it == "male" })
         }
-        tracker.start(_type.value, autoPause = _autoPause.value, splitDistanceM = _splitM.value)
+        val session = coach.armed.value
+        coach.armed.value = null
+        if (session != null) selectType("running")
+        // recuperação parado não pode parar o relógio do treino
+        val rests = session?.steps?.any { it.kind == com.fitcrat.app.run.coach.StepKind.Recover } == true
+        tracker.start(_type.value, autoPause = _autoPause.value && !rests, splitDistanceM = _splitM.value)
+        if (session != null) coach.guide.begin(session, tracker.state.value.id) else coach.guide.clear()
         RunTrackingService.start(appContext)
     }
 
@@ -186,10 +199,11 @@ class RunViewModel(
         RunTrackingService.start(appContext) // atividade recuperada: o serviço de GPS não está mais rodando
     }
     fun finish() = tracker.finish()
-    fun discard() = tracker.reset()
+    fun discard() { coach.guide.clear(); tracker.reset() }
 
     /** Título sugerido: "Corrida da manhã", etc. */
     fun defaultTitle(type: String): String {
+        coach.guide.state.value?.takeIf { it.runId == tracker.state.value.id }?.let { return "Treino: ${it.session.type.label}" }
         val hour = LocalTime.now().hour
         val period = when {
             hour < 5 -> "da madrugada"
@@ -227,8 +241,8 @@ class RunViewModel(
         viewModelScope.launch {
             _saving.value = true
             when (val r = repo.save(req)) {
-                is SaveResult.Sent -> { r.id?.let { _postOffer.value = PostOffer(it, forVideo.input, shot) }; _lastRun.value = forVideo.copy(activityId = r.id); _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Atividade salva!"; refresh() }
-                SaveResult.Queued -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
+                is SaveResult.Sent -> { r.id?.let { _postOffer.value = PostOffer(it, forVideo.input, shot) }; _lastRun.value = forVideo.copy(activityId = r.id); _newRecords.value = records.register(summary); val trained = coach.onRunSaved(snapshot, effort, r.id); tracker.reset(); _message.value = if (trained != null) "Treino concluído e marcado no seu plano! 💪" else "Atividade salva!"; refresh(); viewModelScope.launch { coach.load() } }
+                SaveResult.Queued -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); coach.onRunSaved(snapshot, effort, null); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
                 is SaveResult.Failed -> _message.value = "Não foi possível salvar: ${r.message}"
             }
             _saving.value = false
@@ -271,7 +285,7 @@ class RunViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as FitCratApp
-                RunViewModel(app.applicationContext, app.container.runTracker, app.container.activities, app.container.records, app.container.profile, app.container.social)
+                RunViewModel(app.applicationContext, app.container.runTracker, app.container.activities, app.container.records, app.container.profile, app.container.social, app.container.coach)
             }
         }
     }

@@ -172,6 +172,15 @@ interface FitcratApi {
     @PUT("users/me")
     suspend fun updateMe(@Body body: UpdateMeRequest): retrofit2.Response<Envelope<User>>
 
+    @GET("training/coach")
+    suspend fun coachPlan(): retrofit2.Response<Envelope<com.fitcrat.app.run.coach.CoachPlan>>
+
+    @PUT("training/coach")
+    suspend fun saveCoachPlan(@Body body: com.fitcrat.app.run.coach.CoachPlan): retrofit2.Response<Envelope<JsonElement>>
+
+    @DELETE("training/coach")
+    suspend fun deleteCoachPlan(): retrofit2.Response<Envelope<JsonElement>>
+
     @GET("training/profile")
     suspend fun profile(): retrofit2.Response<Envelope<ProfileDto>>
 
