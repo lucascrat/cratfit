@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.gym
 
+import com.fitcrat.app.i18n.I18n
 import com.fitcrat.app.i18n.tr
 import android.content.Context
 import androidx.lifecycle.ViewModel
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -139,9 +141,11 @@ class GymViewModel(
     private val queries = MutableStateFlow("")
 
     init {
+        // a biblioteca vem do servidor já traduzida: busca de novo quando o idioma muda
         viewModelScope.launch {
-            gym.muscleGroups().onSuccess { g -> _lib.value = _lib.value.copy(groups = g) }
+            I18n.language.collect { gym.muscleGroups().onSuccess { g -> _lib.value = _lib.value.copy(groups = g) } }
         }
+        viewModelScope.launch { I18n.language.drop(1).collect { reloadLibrary() } }
         viewModelScope.launch {
             queries.debounce(300).distinctUntilChanged().collect { reloadLibrary() }
         }

@@ -3,6 +3,7 @@ const rateLimit = require('express-rate-limit');
 const { query } = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
 const { chargeCoin } = require('../services/wallet');
+const { languageName } = require('../i18n');
 
 const router = Router();
 
@@ -13,14 +14,14 @@ const DEEPSEEK_MODEL = process.env.DEEPSEEK_CHAT_MODEL || process.env.DEEPSEEK_M
 const MAX_MESSAGES = 20;
 const MAX_CONTENT = 1500;
 
-const SYSTEM = `Você é o FITCRAT AI, um personal trainer virtual especializado e disponível 24 horas.
+const system = (lang) => `Você é o FITCRAT AI, um personal trainer virtual especializado e disponível 24 horas.
 
 Suas características:
 - Especialista em musculação, corrida, emagrecimento e condicionamento físico
 - Conhecimento de anatomia, biomecânica e fisiologia do exercício
 - Cria treinos personalizados e orienta sobre nutrição esportiva básica
 - Motivador e encorajador, mas realista
-- Responde sempre em português brasileiro
+- Responde em ${languageName(lang)}, a não ser que o usuário escreva em outro idioma: aí responde no idioma dele
 
 Diretrizes:
 - Pergunte sobre lesões ou limitações antes de recomendar exercícios, se ainda não souber
@@ -92,7 +93,7 @@ router.post('/personal/chat', requireAuth, chatLimiter, async (req, res, next) =
                 model: DEEPSEEK_MODEL,
                 temperature: 0.7,
                 max_tokens: 4096, // parte dos tokens vai para o raciocínio antes da resposta
-                messages: [{ role: 'system', content: SYSTEM + profileContext(u.rows[0], p.rows[0]) }, ...messages],
+                messages: [{ role: 'system', content: system(req.lang) + profileContext(u.rows[0], p.rows[0]) }, ...messages],
             }),
             signal: AbortSignal.timeout(60_000),
         });
@@ -108,4 +109,4 @@ router.post('/personal/chat', requireAuth, chatLimiter, async (req, res, next) =
 });
 
 module.exports = router;
-module.exports.__test = { cleanMessages, profileContext };
+module.exports.__test = { cleanMessages, profileContext, system };

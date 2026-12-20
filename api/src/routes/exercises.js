@@ -1,5 +1,6 @@
 const { Router } = require('express');
 const { query } = require('../config/database');
+const i18n = require('../i18n');
 
 const router = Router();
 
@@ -23,7 +24,9 @@ function withGifUrls(rows) {
 router.get('/muscle-groups', async (req, res, next) => {
     try {
         const result = await query('SELECT * FROM muscle_groups ORDER BY name');
-        res.json({ data: result.rows, error: null });
+        const rows = result.rows.map((g) => i18n.muscleGroup(g, req.lang));
+        if (req.lang) rows.sort((a, b) => a.name.localeCompare(b.name, req.lang));
+        res.json({ data: rows, error: null });
     } catch (err) { next(err); }
 });
 
@@ -49,6 +52,14 @@ router.get('/', async (req, res, next) => {
             params.push(muscle_group_id);
         }
 
+        // Em outro idioma a busca e a ordem valem para o nome traduzido, que só existe aqui (são cerca de mil exercícios).
+        if (req.lang && req.lang !== 'pt') {
+            const all = await query(`SELECT * FROM exercises WHERE ${conditions.join(' AND ')}`, params);
+            const rows = all.rows.map((r) => i18n.exercise(r, req.lang));
+            const found = i18n.search(rows, typeof search === 'string' ? search : '', req.lang, (r) => `${r.name} ${r.primary_muscle} ${r.equipment}`);
+            return res.json({ data: withGifUrls(found.slice(0, Math.max(0, limit))), error: null });
+        }
+
         if (search && search.trim()) {
             conditions.push(`(name ILIKE $${idx} OR primary_muscle ILIKE $${idx} OR equipment ILIKE $${idx})`);
             params.push(`%${search.trim()}%`);
@@ -60,7 +71,7 @@ router.get('/', async (req, res, next) => {
             `SELECT * FROM exercises WHERE ${conditions.join(' AND ')} ORDER BY name LIMIT $${idx}`,
             params
         );
-        res.json({ data: withGifUrls(result.rows), error: null });
+        res.json({ data: withGifUrls(result.rows).map((r) => i18n.exercise(r, req.lang)), error: null });
     } catch (err) { next(err); }
 });
 
@@ -69,7 +80,7 @@ router.get('/:id', async (req, res, next) => {
     try {
         const result = await query('SELECT * FROM exercises WHERE id = $1', [req.params.id]);
         if (!result.rows[0]) return res.status(404).json({ error: 'Exercise not found' });
-        res.json({ data: withGifUrl(result.rows[0]), error: null });
+        res.json({ data: i18n.exercise(withGifUrl(result.rows[0]), req.lang), error: null });
     } catch (err) { next(err); }
 });
 

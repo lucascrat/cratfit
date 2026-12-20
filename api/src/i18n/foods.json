@@ -1,0 +1,396 @@
+{
+ "names": {
+  "Arroz branco cozido": "Arroz blanco cocido",
+  "Arroz integral cozido": "Arroz integral cocido",
+  "Feijão cozido": "Frijoles cocidos",
+  "Feijão carioca cozido": "Frijoles pintos cocidos",
+  "Lentilha cozida": "Lentejas cocidas",
+  "Grão-de-bico cozido": "Garbanzos cocidos",
+  "Macarrão cozido": "Pasta cocida",
+  "Macarrão integral cozido": "Pasta integral cocida",
+  "Pão francês": "Pan francés",
+  "Pão de forma integral": "Pan de molde integral",
+  "Pão de queijo assado": "Pan de queso",
+  "Aveia em flocos": "Copos de avena",
+  "Tapioca hidratada": "Tapioca hidratada",
+  "Cuscuz de milho cozido": "Cuscús de maíz cocido",
+  "Batata doce cozida": "Batata (camote) cocida",
+  "Batata inglesa cozida": "Papa cocida",
+  "Mandioca cozida": "Yuca cocida",
+  "Inhame cozido": "Ñame cocido",
+  "Fubá de milho cru": "Harina de maíz cruda",
+  "Granola sem açúcar": "Granola sin azúcar",
+  "Quinoa cozida": "Quinoa cocida",
+  "Peito de frango grelhado": "Pechuga de pollo a la plancha",
+  "Coxa de frango grelhada": "Muslo de pollo a la plancha",
+  "Carne moída 85% cozida": "Carne molida 85% cocida",
+  "Alcatra grelhada": "Solomillo a la plancha",
+  "Filé de tilápia grelhado": "Filete de tilapia a la plancha",
+  "Atum em lata (ao natural)": "Atún en lata (al natural)",
+  "Salmão grelhado": "Salmón a la plancha",
+  "Ovo inteiro cozido": "Huevo cocido",
+  "Clara de ovo cozida": "Clara de huevo cocida",
+  "Omelete 2 ovos": "Omelette de 2 huevos",
+  "Whey protein (scoop)": "Proteína whey (scoop)",
+  "Carne de porco (lombo)": "Lomo de cerdo",
+  "Sardinha em lata": "Sardinas en lata",
+  "Camarão cozido": "Camarones cocidos",
+  "Peito de peru fatiado": "Pechuga de pavo en lonchas",
+  "Atum grelhado": "Atún a la plancha",
+  "Costela bovina cozida": "Costilla de res cocida",
+  "Leite integral": "Leche entera",
+  "Leite desnatado": "Leche descremada",
+  "Iogurte natural integral": "Yogur natural entero",
+  "Iogurte grego (0%)": "Yogur griego (0%)",
+  "Queijo minas frescal": "Queso fresco minas",
+  "Queijo muçarela": "Queso mozzarella",
+  "Queijo cottage": "Queso cottage",
+  "Requeijão cremoso": "Queso crema (requeijão)",
+  "Manteiga": "Mantequilla",
+  "Creme de leite": "Crema de leche",
+  "Queijo parmesão ralado": "Queso parmesano rallado",
+  "Banana nanica": "Banana",
+  "Maçã com casca": "Manzana con cáscara",
+  "Laranja": "Naranja",
+  "Mamão papaia": "Papaya",
+  "Abacaxi": "Piña",
+  "Manga": "Mango",
+  "Melancia": "Sandía",
+  "Morango": "Fresa",
+  "Uva (sem semente)": "Uva (sin semilla)",
+  "Abacate": "Aguacate",
+  "Coco fresco (polpa)": "Coco fresco (pulpa)",
+  "Pera": "Pera",
+  "Goiaba vermelha": "Guayaba roja",
+  "Maracujá (suco)": "Maracuyá (jugo)",
+  "Kiwi": "Kiwi",
+  "Melão": "Melón",
+  "Alface (folhas)": "Lechuga (hojas)",
+  "Tomate": "Tomate",
+  "Cenoura crua": "Zanahoria cruda",
+  "Brócolis cozido": "Brócoli cocido",
+  "Espinafre cozido": "Espinaca cocida",
+  "Cebola crua": "Cebolla cruda",
+  "Alho": "Ajo",
+  "Pepino": "Pepino",
+  "Abobrinha cozida": "Calabacín cocido",
+  "Beterraba cozida": "Remolacha cocida",
+  "Chuchu cozido": "Chayote cocido",
+  "Couve manteiga crua": "Col rizada cruda",
+  "Ervilha cozida": "Guisantes cocidos",
+  "Milho cozido": "Maíz cocido",
+  "Repolho cru": "Repollo crudo",
+  "Pimentão vermelho": "Pimiento rojo",
+  "Quiabo cozido": "Okra cocida",
+  "Abóbora cozida": "Calabaza cocida",
+  "Azeite de oliva extra virgem": "Aceite de oliva extra virgen",
+  "Óleo de coco": "Aceite de coco",
+  "Óleo de girassol": "Aceite de girasol",
+  "Pasta de amendoim (integral)": "Mantequilla de maní (integral)",
+  "Castanha do Pará": "Nuez de Brasil",
+  "Castanha de caju": "Anacardo (marañón)",
+  "Amendoim torrado sem sal": "Maní tostado sin sal",
+  "Nozes": "Nueces",
+  "Sementes de chia": "Semillas de chía",
+  "Linhaça": "Linaza",
+  "Água mineral": "Agua mineral",
+  "Café preto sem açúcar": "Café negro sin azúcar",
+  "Suco de laranja natural": "Jugo de naranja natural",
+  "Suco de uva integral": "Jugo de uva integral",
+  "Leite de amêndoas (sem açúcar)": "Leche de almendras (sin azúcar)",
+  "Chá verde sem açúcar": "Té verde sin azúcar",
+  "Refrigerante cola": "Refresco de cola",
+  "Água de coco natural": "Agua de coco natural",
+  "Vitamina de banana c/ leite": "Batido de banana con leche",
+  "Proteína shake (whey + leite)": "Batido de proteína (whey + leche)",
+  "Biscoito de polvilho": "Galleta de almidón de yuca",
+  "Biscoito recheado (chocolate)": "Galleta rellena (chocolate)",
+  "Bolo de cenoura sem cobertura": "Pastel de zanahoria sin cobertura",
+  "Chocolate meio amargo (70%)": "Chocolate amargo (70%)",
+  "Chocolate ao leite": "Chocolate con leche",
+  "Sorvete de creme": "Helado de vainilla",
+  "Pipoca com manteiga": "Palomitas con mantequilla",
+  "Barra de cereal": "Barra de cereal",
+  "Paçoca": "Paçoca (dulce de maní)",
+  "Brigadeiro": "Brigadeiro (chocolate)",
+  "Frango com arroz e feijão (refeição)": "Pollo con arroz y frijoles (comida)",
+  "Macarrão ao molho de tomate": "Pasta con salsa de tomate",
+  "Salada mista simples": "Ensalada mixta simple",
+  "Sopa de legumes": "Sopa de verduras",
+  "Feijoada (sem acompanhamento)": "Feijoada (sin guarnición)",
+  "Lasanha de carne": "Lasaña de carne",
+  "Pizza de mussarela (fatia)": "Pizza de mozzarella (porción)",
+  "Arroz com ovo mexido": "Arroz con huevo revuelto",
+  "Panqueca (2 unidades)": "Panqueques (2 unidades)",
+  "Omelete de legumes": "Omelette de verduras",
+  "Frango ao forno": "Pollo al horno",
+  "Batata frita (caseira)": "Papas fritas (caseras)",
+  "Moqueca de peixe": "Moqueca de pescado",
+  "Hambúrguer artesanal": "Hamburguesa artesanal",
+  "X-Burguer (McDonald-style)": "Hamburguesa con queso",
+  "Batata frita (fast food P)": "Papas fritas (comida rápida, pequeñas)",
+  "Batata frita (fast food G)": "Papas fritas (comida rápida, grandes)",
+  "Nuggets de frango (6 un)": "Nuggets de pollo (6 un.)",
+  "Hot dog com pão": "Hot dog con pan",
+  "Pastel de carne frito": "Empanada de carne frita",
+  "Coxinha de frango": "Coxinha de pollo",
+  "Esfirra de carne": "Esfiha de carne",
+  "Wrap de frango grelhado": "Wrap de pollo a la plancha",
+  "Açaí na tigela (200ml c/ granola)": "Bowl de açaí (200 ml con granola)",
+  "Creatina monoidratada": "Creatina monohidratada",
+  "BCAA em pó": "BCAA en polvo",
+  "Barra de proteína": "Barra de proteína",
+  "Hipercalórico (scoop)": "Ganador de peso (scoop)",
+  "Colágeno em pó": "Colágeno en polvo",
+  "Azeite (1 colher)": "Aceite de oliva (1 cucharada)",
+  "Molho de tomate caseiro": "Salsa de tomate casera",
+  "Ketchup": "Kétchup",
+  "Maionese": "Mayonesa",
+  "Mostarda": "Mostaza",
+  "Mel": "Miel",
+  "Açúcar cristal": "Azúcar blanca",
+  "Sal": "Sal"
+ },
+ "servings": {
+  "1 concha (86g)": [
+   "1 ladle (86 g)",
+   "1 cucharón (86 g)"
+  ],
+  "1 unidade (50g)": [
+   "1 unit (50 g)",
+   "1 unidad (50 g)"
+  ],
+  "1 unidade (30g)": [
+   "1 unit (30 g)",
+   "1 unidad (30 g)"
+  ],
+  "1 fatia (25g)": [
+   "1 slice (25 g)",
+   "1 rebanada (25 g)"
+  ],
+  "1 fatia (30g)": [
+   "1 slice (30 g)",
+   "1 rebanada (30 g)"
+  ],
+  "3 colheres de sopa": [
+   "3 tablespoons",
+   "3 cucharadas"
+  ],
+  "2 colheres de sopa": [
+   "2 tablespoons",
+   "2 cucharadas"
+  ],
+  "1 colher de sopa": [
+   "1 tablespoon",
+   "1 cucharada"
+  ],
+  "1 colher de chá": [
+   "1 teaspoon",
+   "1 cucharadita"
+  ],
+  "1 colher": [
+   "1 scoop",
+   "1 cucharada"
+  ],
+  "1 filé médio (120g)": [
+   "1 medium fillet (120 g)",
+   "1 filete mediano (120 g)"
+  ],
+  "1 filé (120g)": [
+   "1 fillet (120 g)",
+   "1 filete (120 g)"
+  ],
+  "1 bife (120g)": [
+   "1 steak (120 g)",
+   "1 bistec (120 g)"
+  ],
+  "1 unidade grande": [
+   "1 large unit",
+   "1 unidad grande"
+  ],
+  "1 clara grande": [
+   "1 large egg white",
+   "1 clara grande"
+  ],
+  "1 omelete": [
+   "1 omelette",
+   "1 omelette"
+  ],
+  "1 omelete grande": [
+   "1 large omelette",
+   "1 omelette grande"
+  ],
+  "1 scoop (30g)": [
+   "1 scoop (30 g)",
+   "1 scoop (30 g)"
+  ],
+  "1 scoop": [
+   "1 scoop",
+   "1 scoop"
+  ],
+  "2 fatias": [
+   "2 slices",
+   "2 lonchas"
+  ],
+  "1 posta": [
+   "1 steak",
+   "1 rodaja"
+  ],
+  "1 copo (200ml)": [
+   "1 glass (200 ml)",
+   "1 vaso (200 ml)"
+  ],
+  "1 copo": [
+   "1 glass",
+   "1 vaso"
+  ],
+  "1 pote (170g)": [
+   "1 pot (170 g)",
+   "1 envase (170 g)"
+  ],
+  "1 pote (150g)": [
+   "1 pot (150 g)",
+   "1 envase (150 g)"
+  ],
+  "1 unidade média": [
+   "1 medium unit",
+   "1 unidad mediana"
+  ],
+  "1 unidade pequena": [
+   "1 small unit",
+   "1 unidad pequeña"
+  ],
+  "1 unidade": [
+   "1 unit",
+   "1 unidad"
+  ],
+  "1/2 unidade": [
+   "1/2 unit",
+   "1/2 unidad"
+  ],
+  "1 fatia média": [
+   "1 medium slice",
+   "1 rebanada mediana"
+  ],
+  "1 fatia grande": [
+   "1 large slice",
+   "1 porción grande"
+  ],
+  "1 fatia": [
+   "1 slice",
+   "1 rebanada"
+  ],
+  "1/2 manga": [
+   "1/2 mango",
+   "1/2 mango"
+  ],
+  "10 unidades": [
+   "10 units",
+   "10 unidades"
+  ],
+  "6 unidades": [
+   "6 units",
+   "6 unidades"
+  ],
+  "3 unidades": [
+   "3 units",
+   "3 unidades"
+  ],
+  "1 xícara": [
+   "1 cup",
+   "1 taza"
+  ],
+  "1 xícara grande": [
+   "1 large cup",
+   "1 taza grande"
+  ],
+  "1/4 xícara": [
+   "1/4 cup",
+   "1/4 taza"
+  ],
+  "1/2 abacate médio": [
+   "1/2 medium avocado",
+   "1/2 aguacate mediano"
+  ],
+  "1/2 pepino médio": [
+   "1/2 medium cucumber",
+   "1/2 pepino mediano"
+  ],
+  "2 dentes": [
+   "2 cloves",
+   "2 dientes"
+  ],
+  "3 folhas grandes": [
+   "3 large leaves",
+   "3 hojas grandes"
+  ],
+  "1 espiga pequena": [
+   "1 small ear",
+   "1 mazorca pequeña"
+  ],
+  "1 lata": [
+   "1 can",
+   "1 lata"
+  ],
+  "1 pacotinho": [
+   "1 small pack",
+   "1 paquetito"
+  ],
+  "2 quadradinhos": [
+   "2 small squares",
+   "2 cuadritos"
+  ],
+  "1 bola grande": [
+   "1 large scoop",
+   "1 bola grande"
+  ],
+  "1 prato medium": [
+   "1 medium plate",
+   "1 plato mediano"
+  ],
+  "1 prato": [
+   "1 plate",
+   "1 plato"
+  ],
+  "1 prato de salada": [
+   "1 salad plate",
+   "1 plato de ensalada"
+  ],
+  "1 tigela": [
+   "1 bowl",
+   "1 tazón"
+  ],
+  "1 concha grande": [
+   "1 large ladle",
+   "1 cucharón grande"
+  ],
+  "2 panquecas médias": [
+   "2 medium pancakes",
+   "2 panqueques medianos"
+  ],
+  "1 pedaço médio": [
+   "1 medium piece",
+   "1 trozo mediano"
+  ],
+  "1 porção": [
+   "1 serving",
+   "1 porción"
+  ],
+  "1 porção pequena": [
+   "1 small serving",
+   "1 porción pequeña"
+  ],
+  "1 porção grande": [
+   "1 large serving",
+   "1 porción grande"
+  ],
+  "1 barra": [
+   "1 bar",
+   "1 barra"
+  ],
+  "1 pitada": [
+   "1 pinch",
+   "1 pizca"
+  ]
+ }
+}

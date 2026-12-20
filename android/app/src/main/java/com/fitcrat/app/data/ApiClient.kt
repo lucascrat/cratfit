@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.I18n
 import com.fitcrat.app.i18n.tr
 import com.fitcrat.app.BuildConfig
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -243,10 +244,10 @@ class ApiClient(private val tokens: TokenStore, val json: Json) {
 
     private val authInterceptor = Interceptor { chain ->
         val token = tokens.accessToken
-        val request = if (token != null) {
-            chain.request().newBuilder().header("Authorization", "Bearer $token").build()
-        } else chain.request()
-        chain.proceed(request)
+        val request = chain.request().newBuilder()
+            .header("X-App-Language", I18n.locale.language) // mensagens, IA, alimentos e exercícios no idioma do app
+        if (token != null) request.header("Authorization", "Bearer $token")
+        chain.proceed(request.build())
     }
 
     /** Em 401 tenta renovar o token uma vez e repete a requisição. */

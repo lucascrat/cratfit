@@ -3,6 +3,9 @@ package com.fitcrat.app.i18n
 import android.content.Context
 import android.content.res.Configuration
 import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -22,6 +25,10 @@ object I18n {
     /** Idioma em uso, para datas e números. */
     val locale: Locale get() = table.locale
 
+    private val _language = MutableStateFlow("pt")
+    /** Avisa a troca de idioma a quem guarda textos vindos do servidor. */
+    val language: StateFlow<String> = _language.asStateFlow()
+
     /** Idiomas que a pessoa pode escolher no Perfil, cada um escrito no próprio idioma. */
     val LANGUAGES = listOf("pt" to "Português", "en" to "English", "es" to "Español")
 
@@ -39,6 +46,7 @@ object I18n {
     fun load(context: Context, config: Configuration = context.resources.configuration) {
         read(context, config)
         Locale.setDefault(locale) // datas e números sem idioma explícito acompanham o app
+        _language.value = locale.language
     }
 
     private fun read(context: Context, config: Configuration) {

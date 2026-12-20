@@ -4,6 +4,7 @@
  */
 const { query } = require('../config/database');
 const { EFFORTS, kmSplits } = require('./bestEfforts');
+const { languageName } = require('../i18n');
 
 const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY;
 const DEEPSEEK_MODEL = process.env.DEEPSEEK_CHAT_MODEL || process.env.DEEPSEEK_MODEL || 'deepseek-flash';
@@ -83,8 +84,8 @@ async function buildContext(act, achievementsList) {
     return lines.join('\n');
 }
 
-const SYSTEM = `Você é o Crati, o treinador virtual do app FitCrat. Analise UMA atividade do atleta.
-Responda em português brasileiro, em até 120 palavras, em 3 partes curtas separadas por linha em branco:
+const system = (lang) => `Você é o Crati, o treinador virtual do app FitCrat. Analise UMA atividade do atleta.
+Responda em ${languageName(lang)}, em até 120 palavras, em 3 partes curtas separadas por linha em branco:
 1) O que foi bom nesta atividade (cite números reais: ritmo, parciais, conquistas).
 2) O que observar (ex.: ritmo que caiu no fim, saída rápida demais, volume em relação às semanas anteriores).
 3) Uma dica prática para o próximo treino.
@@ -93,7 +94,7 @@ Se a atividade for muito curta (menos de 1 km), diga isso com leveza e sugira um
 Não dê diagnóstico médico.`;
 
 /** Gera a análise (pode lançar Error com .status). */
-async function generateAnalysis(act, achievementsList, firstName) {
+async function generateAnalysis(act, achievementsList, firstName, lang) {
     if (!DEEPSEEK_KEY) { const e = new Error('Análise do Crati não configurada.'); e.status = 503; throw e; }
     const ctx = await buildContext(act, achievementsList);
     const r = await fetch('https://api.deepseek.com/chat/completions', {
@@ -104,7 +105,7 @@ async function generateAnalysis(act, achievementsList, firstName) {
             temperature: 0.6,
             max_tokens: 2048,
             messages: [
-                { role: 'system', content: SYSTEM },
+                { role: 'system', content: system(lang) },
                 { role: 'user', content: `Atleta: ${firstName || 'atleta'}\n${ctx}` },
             ],
         }),

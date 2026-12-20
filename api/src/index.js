@@ -42,11 +42,12 @@ app.use(cors({
     origin: corsOrigins.includes('*') ? '*' : corsOrigins,
     credentials: !corsOrigins.includes('*'),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-App-Language'],
 }));
 // Handle preflight for all routes
 app.options('*', cors());
 app.use(morgan('dev'));
+app.use(require('./i18n').language); // idioma da pessoa e mensagens de erro traduzidas
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 

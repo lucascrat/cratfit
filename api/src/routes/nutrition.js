@@ -3,6 +3,7 @@ const { query } = require('../config/database');
 const { requireAuth } = require('../middleware/auth');
 const rateLimit = require('express-rate-limit');
 const { chargeCoin } = require('../services/wallet');
+const i18n = require('../i18n');
 
 const router = Router();
 
@@ -25,7 +26,9 @@ REGRAS OBRIGATÓRIAS:
 6. A soma de (proteina*4 + carbs*4 + gordura*9) deve ser coerente com as calorias.
 7. RESPONDA EXCLUSIVAMENTE com JSON válido, sem markdown, sem texto antes ou depois.`;
 
-const JSON_SCHEMA = `{"items":[{"name":"Nome em português","portion":"quantidade com unidade","calories":0,"protein":0.0,"carbs":0.0,"fats":0.0,"fiber":0.0}],"total":{"calories":0,"protein":0.0,"carbs":0.0,"fats":0.0,"fiber":0.0},"analysis_comment":"análise breve"}`;
+/** Formato da resposta; nomes, porções e comentário saem no idioma da pessoa (as chaves do JSON não mudam). */
+const jsonSchema = (lang) => `Escreva os valores de "name", "portion" e "analysis_comment" em ${i18n.languageName(lang)}; mantenha as chaves do JSON em inglês.
+{"items":[{"name":"nome do alimento","portion":"quantidade com unidade","calories":0,"protein":0.0,"carbs":0.0,"fats":0.0,"fiber":0.0}],"total":{"calories":0,"protein":0.0,"carbs":0.0,"fats":0.0,"fiber":0.0},"analysis_comment":"análise breve"}`;
 
 function parseGeminiJson(text) {
     if (!text) return null;
@@ -41,11 +44,18 @@ function parseGeminiJson(text) {
     return null;
 }
 
-function sanitize(result) {
+const DEFAULTS = {
+    pt: ['Alimento', '1 porção', 'Análise concluída.'],
+    en: ['Food', '1 serving', 'Analysis complete.'],
+    es: ['Alimento', '1 porción', 'Análisis completado.'],
+};
+
+function sanitize(result, lang) {
+    const [food, serving, comment] = DEFAULTS[lang] || DEFAULTS.pt;
     const n = v => { const x = parseFloat(v); return isNaN(x) ? 0 : Math.round(x * 10) / 10; };
     const items = (result.items || []).map(item => ({
-        name: item.name || 'Alimento',
-        portion: item.portion || '1 porção',
+        name: item.name || food,
+        portion: item.portion || serving,
         calories: Math.round(n(item.calories)),
         protein: n(item.protein),
         carbs: n(item.carbs),
@@ -56,7 +66,7 @@ function sanitize(result) {
         (a, i) => ({ calories: a.calories + i.calories, protein: Math.round((a.protein + i.protein)*10)/10, carbs: Math.round((a.carbs + i.carbs)*10)/10, fats: Math.round((a.fats + i.fats)*10)/10, fiber: Math.round((a.fiber + i.fiber)*10)/10 }),
         { calories: 0, protein: 0, carbs: 0, fats: 0, fiber: 0 }
     );
-    return { items, total, analysis_comment: result.analysis_comment || 'Análise concluída.' };
+    return { items, total, analysis_comment: result.analysis_comment || comment };
 }
 
 async function callGemini(contents) {
@@ -149,14 +159,14 @@ router.post('/analyze/text', requireAuth, aiLimiter, async (req, res, next) => {
         if (description.length > 500) return res.status(400).json({ error: 'description too long (max 500)' });
 
         if (!(await chargeCoin(req, res, 'food_text'))) return;
-        const prompt = `${NUTRITION_SYSTEM}\n\nAnalise esta refeição: "${description}"\nRetorne SOMENTE JSON neste formato:\n${JSON_SCHEMA}`;
+        const prompt = `${NUTRITION_SYSTEM}\n\nAnalise esta refeição: "${description}"\nRetorne SOMENTE JSON neste formato:\n${jsonSchema(req.lang)}`;
         const text = await callAI(prompt);
         const result = parseGeminiJson(text);
 
         if (!result?.items?.length) {
             return res.status(422).json({ error: 'Não foi possível identificar os alimentos.' });
         }
-        res.json({ data: sanitize(result), error: null });
+        res.json({ data: sanitize(result, req.lang), error: null });
     } catch (err) {
         next(err);
     }
@@ -171,14 +181,14 @@ router.post('/analyze/image', requireAuth, aiLimiter, async (req, res, next) => 
         if (typeof imageBase64 !== 'string' || imageBase64.length > 7_000_000) return res.status(413).json({ error: 'Image too large' });
 
         if (!(await chargeCoin(req, res, 'food_photo'))) return;
-        const prompt = `${NUTRITION_SYSTEM}\n\nAnalise esta foto de refeição. Identifique TODOS os alimentos visíveis, estime porções e calcule macronutrientes.\nRetorne SOMENTE JSON neste formato:\n${JSON_SCHEMA}`;
+        const prompt = `${NUTRITION_SYSTEM}\n\nAnalise esta foto de refeição. Identifique TODOS os alimentos visíveis, estime porções e calcule macronutrientes.\nRetorne SOMENTE JSON neste formato:\n${jsonSchema(req.lang)}`;
         const text = await callAI(prompt, { base64: imageBase64, mimeType });
         const result = parseGeminiJson(text);
 
         if (!result?.items?.length) {
             return res.status(422).json({ error: 'Não foi possível identificar os alimentos na imagem.' });
         }
-        res.json({ data: sanitize(result), error: null });
+        res.json({ data: sanitize(result, req.lang), error: null });
     } catch (err) {
         next(err);
     }
@@ -389,6 +399,19 @@ router.get('/foods/search', async (req, res, next) => {
             return res.json({ data: [], error: null });
         }
 
+        if (req.lang && req.lang !== 'pt') {
+            const all = await query(
+                `SELECT id, name, name_en, category, serving_g, serving_desc,
+                        calories, protein_g, carbs_g, fats_g, fiber_g, sugar_g,
+                        sodium_mg, calcium_mg, iron_mg, potassium_mg, vitamin_c_mg, source
+                 FROM foods WHERE is_active = TRUE`
+            );
+            // acha pelo nome traduzido e também pelo nome original em português
+            const rows = all.rows.map((r) => ({ pt: r.name, ...i18n.food(r, req.lang) }));
+            const found = i18n.search(rows, q, req.lang, (r) => `${r.name} ${r.pt}`).slice(0, limit);
+            return res.json({ data: found.map(({ pt, ...r }) => r), error: null });
+        }
+
         const result = await query(
             `SELECT id, name, name_en, category, serving_g, serving_desc,
                     calories, protein_g, carbs_g, fats_g, fiber_g, sugar_g,
@@ -427,7 +450,7 @@ router.get('/foods/popular', requireAuth, async (req, res, next) => {
     try {
         const limit = Math.min(parseInt(req.query.limit) || 12, 30);
         const result = await query(
-            `SELECT f.id, f.name, f.category, f.serving_g, f.serving_desc,
+            `SELECT f.id, f.name, f.name_en, f.category, f.serving_g, f.serving_desc,
                     f.calories, f.protein_g, f.carbs_g, f.fats_g, f.fiber_g,
                     COUNT(mi.id)::int AS log_count
              FROM foods f
@@ -438,7 +461,7 @@ router.get('/foods/popular', requireAuth, async (req, res, next) => {
              LIMIT $2`,
             [req.user.id, limit]
         );
-        res.json({ data: result.rows, error: null });
+        res.json({ data: result.rows.map((r) => i18n.food(r, req.lang)), error: null });
     } catch (err) { next(err); }
 });
 
