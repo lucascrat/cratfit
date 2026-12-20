@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.progress
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,7 +71,7 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.sqrt
 
-private val PtBr = Locale("pt", "BR")
+private val PtBr: Locale get() = com.fitcrat.app.i18n.I18n.locale
 private val Gold = Color(0xFFF2B705)
 private val Silver = Color(0xFFB8C0C7)
 private val Bronze = Color(0xFFCD7F4A)
@@ -78,7 +79,7 @@ private val Flame = Color(0xFFFF6A13)
 private val Better = Color(0xFF15803D)
 private val Worse = Color(0xFFDC2626)
 
-private fun typeLabel(t: String) = when (t) { "walking" -> "Caminhada"; "cycling" -> "Ciclismo"; else -> "Corrida" }
+private fun typeLabel(t: String) = when (t) { "walking" -> tr("Caminhada"); "cycling" -> tr("Ciclismo"); else -> tr("Corrida") }
 private fun plural(n: Int, one: String, many: String) = if (n == 1) "$n $one" else "$n $many"
 
 @Composable
@@ -105,8 +106,8 @@ fun ProgressScreen(initialType: String, onBack: () -> Unit, onOpenActivity: (Str
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
-                Text("Progresso", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Voltar")) }
+                Text(tr("Progresso"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (ui.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -120,8 +121,8 @@ fun ProgressScreen(initialType: String, onBack: () -> Unit, onOpenActivity: (Str
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Não foi possível carregar: $err", Modifier.weight(1f))
-                        TextButton(onClick = vm::load) { Text("Tentar de novo") }
+                        Text(tr("Não foi possível carregar: {0}", err), Modifier.weight(1f))
+                        TextButton(onClick = vm::load) { Text(tr("Tentar de novo")) }
                     }
                 }
             }
@@ -166,15 +167,15 @@ private fun Title(text: String) {
 @Composable
 private fun ThisWeekCard(w: WeekSummary, weeks: List<WeekSummary>) {
     SectionCard {
-        Title("Esta semana")
+        Title(tr("Esta semana"))
         Spacer(Modifier.height(10.dp))
         Row {
-            Stat("Distância", ProgressMath.formatKm(w.distanceM), Modifier.weight(1f))
-            Stat("Tempo", ProgressMath.formatHoursMin(w.durationSec), Modifier.weight(1f))
-            Stat("Elevação", "%.0f m".format(w.elevationM), Modifier.weight(1f))
+            Stat(tr("Distância"), ProgressMath.formatKm(w.distanceM), Modifier.weight(1f))
+            Stat(tr("Tempo"), ProgressMath.formatHoursMin(w.durationSec), Modifier.weight(1f))
+            Stat(tr("Elevação"), "%.0f m".format(w.elevationM), Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
-        Text("Últimas 12 semanas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("Últimas 12 semanas"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         WeeksChart(weeks)
     }
@@ -256,7 +257,7 @@ private fun GoalCard(done: Int, goal: Int, type: String, modifier: Modifier, onE
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Title("Meta semanal")
+            Title(tr("Meta semanal"))
             Spacer(Modifier.height(10.dp))
             Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
@@ -268,11 +269,11 @@ private fun GoalCard(done: Int, goal: Int, type: String, modifier: Modifier, onE
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                if (done >= goal) "Meta batida! 🎉" else "Faltam ${goal - done}",
+                if (done >= goal) tr("Meta batida! 🎉") else tr("Faltam {0}", goal - done),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "${plural(done, typeLabel(type).lowercase(), if (type == "running") "corridas" else if (type == "walking") "caminhadas" else "pedaladas")} • toque para mudar",
+                tr("{0} • toque para mudar", plural(done, typeLabel(type).lowercase(), if (type == "running") tr("corridas") else if (type == "walking") tr("caminhadas") else tr("pedaladas"))),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -287,7 +288,7 @@ private fun StreakCard(weeks: Int, monthDays: Set<Int>, today: LocalDate, modifi
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Title("Sequência")
+            Title(tr("Sequência"))
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val tint = if (weeks > 0) Flame else MaterialTheme.colorScheme.outline
@@ -295,7 +296,7 @@ private fun StreakCard(weeks: Int, monthDays: Set<Int>, today: LocalDate, modifi
                 Spacer(Modifier.width(4.dp))
                 Column {
                     Text("$weeks", color = tint, fontWeight = FontWeight.Black, fontSize = 28.sp, lineHeight = 28.sp)
-                    Text(if (weeks == 1) "semana" else "semanas", color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                    Text(if (weeks == 1) tr("semana") else tr("semanas"), color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -337,11 +338,11 @@ private fun MonthDots(active: Set<Int>, today: LocalDate) {
 @Composable
 private fun TrainingLogCard(w: WeekSummary, today: LocalDate) {
     val primary = MaterialTheme.colorScheme.primary
-    val fmt = DateTimeFormatter.ofPattern("d MMM", PtBr)
+    val fmt = DateTimeFormatter.ofPattern(tr("d MMM"), PtBr)
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Title("Controle de treino")
+                Title(tr("Controle de treino"))
                 Text("${w.start.format(fmt)} – ${w.start.plusDays(6).format(fmt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(ProgressMath.formatKm(w.distanceM), fontWeight = FontWeight.Bold)
@@ -349,7 +350,7 @@ private fun TrainingLogCard(w: WeekSummary, today: LocalDate) {
         Spacer(Modifier.height(12.dp))
         val maxDay = max(1.0, w.dayDistanceM.maxOrNull() ?: 1.0)
         Row(Modifier.fillMaxWidth()) {
-            listOf("S", "T", "Q", "Q", "S", "S", "D").forEachIndexed { i, label ->
+            java.time.DayOfWeek.entries.map { it.getDisplayName(java.time.format.TextStyle.NARROW_STANDALONE, PtBr) }.forEachIndexed { i, label ->
                 val isToday = w.start.plusDays(i.toLong()) == today
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(label, fontWeight = if (isToday) FontWeight.Black else FontWeight.Normal,
@@ -378,17 +379,17 @@ private fun TrainingLogCard(w: WeekSummary, today: LocalDate) {
 @Composable
 private fun PredictionsCard(list: List<Prediction>) {
     SectionCard {
-        Title("Previsões de desempenho")
-        Text("Tempo estimado para a próxima prova, pelos seus melhores esforços dos últimos 90 dias.",
+        Title(tr("Previsões de desempenho"))
+        Text(tr("Tempo estimado para a próxima prova, pelos seus melhores esforços dos últimos 90 dias."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         if (list.isEmpty()) {
-            Text("Grave uma atividade de pelo menos 1 km para ver as previsões.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Grave uma atividade de pelo menos 1 km para ver as previsões."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         list.forEachIndexed { i, p ->
             if (i > 0) Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Badge(when (p.target) { Effort.K5 -> "5K"; Effort.K10 -> "10K"; else -> "21K" })
+                Badge(when (p.target) { Effort.K5 -> tr("5K"); Effort.K10 -> tr("10K"); else -> tr("21K") })
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(RunMath.formatDuration(p.sec.toLong()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -425,16 +426,16 @@ private fun DeltaChip(deltaSec: Int) {
 
 @Composable
 private fun BestMarksCard(marks: List<Pair<Effort, List<Mark>>>, loading: Boolean, onOpenActivity: (String) -> Unit) {
-    val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", PtBr)
+    val fmt = DateTimeFormatter.ofPattern(tr("d MMM yyyy"), PtBr)
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.EmojiEvents, null, tint = Gold)
             Spacer(Modifier.width(8.dp))
-            Title("Melhores marcas")
+            Title(tr("Melhores marcas"))
         }
         Spacer(Modifier.height(4.dp))
         if (marks.isEmpty() && !loading) {
-            Text("Seus melhores tempos em 400 m, 1 km, milha, 5 km e 10 km aparecem aqui depois que você grava atividades.",
+            Text(tr("Seus melhores tempos em 400 m, 1 km, milha, 5 km e 10 km aparecem aqui depois que você grava atividades."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }
         marks.forEach { (effort, top) ->
@@ -447,7 +448,7 @@ private fun BestMarksCard(marks: List<Pair<Effort, List<Mark>>>, loading: Boolea
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            when (i) { 0 -> "RP de ${effort.label}"; else -> "${i + 1}º melhor tempo" },
+                            when (i) { 0 -> tr("RP de {0}", effort.label); else -> tr("{0}º melhor tempo", i + 1) },
                             fontWeight = if (i == 0) FontWeight.Bold else FontWeight.SemiBold,
                             color = if (i == 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -467,17 +468,17 @@ private fun Medal(place: Int) {
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(color),
         contentAlignment = Alignment.Center,
-    ) { Text(if (place == 1) "RP" else "$place", color = Color.White, fontWeight = FontWeight.Black, fontSize = if (place == 1) 13.sp else 16.sp, textAlign = TextAlign.Center) }
+    ) { Text(if (place == 1) tr("RP") else "$place", color = Color.White, fontWeight = FontWeight.Black, fontSize = if (place == 1) 13.sp else 16.sp, textAlign = TextAlign.Center) }
 }
 
 @Composable
 private fun GoalDialog(current: Int, type: String, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Meta semanal • ${typeLabel(type)}") },
+        title = { Text(tr("Meta semanal • {0}", typeLabel(type))) },
         text = {
             Column {
-                Text("Quantas atividades por semana?")
+                Text(tr("Quantas atividades por semana?"))
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (1..7).forEach { n ->
@@ -492,7 +493,7 @@ private fun GoalDialog(current: Int, type: String, onPick: (Int) -> Unit, onDism
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Fechar")) } },
     )
 }
 
@@ -508,18 +509,18 @@ fun ProgressEntryCard(acts: List<StatActivity>, type: String, onClick: () -> Uni
     ) {
         Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Seu progresso • ${typeLabel(type)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(tr("Seu progresso • {0}", typeLabel(type)), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Esta semana: ${ProgressMath.formatKm(w.distanceM)} • ${plural(w.count, "atividade", "atividades")}",
+                    tr("Esta semana: {0} • {1}", ProgressMath.formatKm(w.distanceM), plural(w.count, tr("atividade"), tr("atividades"))),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Text("Previsões, melhores marcas e meta semanal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
+                Text(tr("Previsões, melhores marcas e meta semanal"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val tint = if (streak > 0) Flame else MaterialTheme.colorScheme.outline
                 Icon(Icons.Filled.LocalFireDepartment, null, tint = tint, modifier = Modifier.size(36.dp))
-                Text(if (streak == 1) "1 semana" else "$streak semanas", color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                Text(if (streak == 1) tr("1 semana") else tr("{0} semanas", streak), color = tint, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
             }
         }
     }

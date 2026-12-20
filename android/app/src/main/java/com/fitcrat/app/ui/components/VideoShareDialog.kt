@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.components
 
+import com.fitcrat.app.i18n.tr
 import android.net.Uri
 import android.widget.VideoView
 import androidx.compose.foundation.layout.Arrangement
@@ -42,15 +43,15 @@ fun VideoProgressDialog(progress: Float, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = {},
         icon = { Icon(Icons.Filled.Movie, null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text("Criando seu vídeo") },
+        title = { Text(tr("Criando seu vídeo")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
-                Text("${(progress * 100).toInt()}% • desenhando a rota e as parciais")
+                Text(tr("{0}% • desenhando a rota e as parciais", (progress * 100).toInt()))
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(tr("Cancelar")) } },
     )
 }
 
@@ -61,8 +62,8 @@ fun VideoShareDialog(file: File, onClose: () -> Unit, onMessage: (String) -> Uni
         Surface(Modifier.fillMaxSize(), color = Color.Black) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Seu vídeo", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Fechar", tint = Color.White) }
+                    Text(tr("Seu vídeo"), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr("Fechar"), tint = Color.White) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     AndroidView(
@@ -77,7 +78,7 @@ fun VideoShareDialog(file: File, onClose: () -> Unit, onMessage: (String) -> Uni
                     )
                 }
                 Text(
-                    "Compartilhe sua atividade", color = Color.White, fontWeight = FontWeight.Bold,
+                    tr("Compartilhe sua atividade"), color = Color.White, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 10.dp),
                 )
                 ShareIconsRow(file, "video/mp4", onMessage, dark = true, modifier = Modifier.padding(bottom = 56.dp))

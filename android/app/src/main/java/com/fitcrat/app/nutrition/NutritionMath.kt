@@ -1,11 +1,16 @@
 package com.fitcrat.app.nutrition
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import com.fitcrat.app.data.MealDto
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-enum class FitnessGoal(val label: String) {
-    WeightLoss("Emagrecer"), Maintenance("Manter"), MuscleGain("Ganhar massa"),
+enum class FitnessGoal(private val labelPt: String) {
+    WeightLoss(trKey("Emagrecer")), Maintenance(trKey("Manter")), MuscleGain(trKey("Ganhar massa"));
+
+    val label get() = tr(labelPt)
 }
 
 data class Goals(
@@ -74,14 +79,14 @@ object NutritionMath {
 
     /** Refeição sugerida pelo horário. */
     fun mealForHour(hour: Int): String = when {
-        hour < 10 -> "Café da manhã"
-        hour < 14 -> "Almoço"
-        hour < 17 -> "Lanche"
-        hour < 21 -> "Jantar"
-        else -> "Ceia"
+        hour < 10 -> trKey("Café da manhã")
+        hour < 14 -> trKey("Almoço")
+        hour < 17 -> trKey("Lanche")
+        hour < 21 -> trKey("Jantar")
+        else -> trKey("Ceia")
     }
 
-    val MEAL_ORDER = listOf("Café da manhã", "Almoço", "Lanche", "Jantar", "Ceia")
+    val MEAL_ORDER = listOf(trKey("Café da manhã"), trKey("Almoço"), trKey("Lanche"), trKey("Jantar"), trKey("Ceia"))
 
     /** Troca vírgula por ponto e aceita vazio. */
     fun parseDecimal(text: String): Double? = text.trim().replace(',', '.').toDoubleOrNull()

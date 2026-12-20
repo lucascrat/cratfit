@@ -1,17 +1,23 @@
 package com.fitcrat.app.run
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 
 /** Distâncias dos "melhores esforços" (como no Strava). Os nomes são as chaves usadas na API (best_efforts). */
-enum class Effort(val meters: Double, val label: String, val short: String) {
+enum class Effort(val meters: Double, private val labelPt: String, private val shortPt: String) {
     M400(400.0, "400 m", "400 m"),
     K1(1000.0, "1 km", "1 km"),
-    Mile(1609.344, "1 milha", "milha"),
+    Mile(1609.344, trKey("1 milha"), trKey("milha")),
     K5(5000.0, "5 km", "5 km"),
     K10(10_000.0, "10 km", "10 km"),
-    Half(21_097.5, "Meia maratona", "meia"),
-    Marathon(42_195.0, "Maratona", "maratona"),
+    Half(21_097.5, trKey("Meia maratona"), trKey("meia")),
+    Marathon(42_195.0, trKey("Maratona"), trKey("maratona")),
     ;
+
+    val label get() = tr(labelPt)
+    val short get() = tr(shortPt)
 
     companion object {
         fun byKey(key: String): Effort? = entries.firstOrNull { it.name == key }
@@ -61,29 +67,29 @@ object RecordsMath {
             val prev = efforts[e.name]
             if (prev == null || sec < prev) {
                 efforts[e.name] = sec
-                broken += NewRecord("Melhor ${e.label}", RunMath.formatDuration(sec.toLong()))
+                broken += NewRecord(tr("Melhor {0}", e.label), RunMath.formatDuration(sec.toLong()))
             }
         }
         var longestM = old.longestM
         if (a.distanceM > old.longestM && a.distanceM >= 100) {
             longestM = a.distanceM
-            broken += NewRecord("Maior distância", "%.2f km".format(java.util.Locale.US, a.distanceM / 1000))
+            broken += NewRecord(tr("Maior distância"), "%.2f km".format(com.fitcrat.app.i18n.I18n.locale, a.distanceM / 1000))
         }
         var longestSec = old.longestSec
         if (a.elapsedSec > old.longestSec && a.elapsedSec >= 60) {
             longestSec = a.elapsedSec
-            broken += NewRecord("Maior duração", RunMath.formatDuration(a.elapsedSec))
+            broken += NewRecord(tr("Maior duração"), RunMath.formatDuration(a.elapsedSec))
         }
         var elev = old.mostElevationM
         if (a.elevationM > old.mostElevationM && a.elevationM >= 10) {
             elev = a.elevationM
-            broken += NewRecord("Maior subida", "%.0f m".format(a.elevationM))
+            broken += NewRecord(tr("Maior subida"), "%.0f m".format(a.elevationM))
         }
         var fastest = old.fastestPaceSecPerKm
         val pace = RunMath.averagePace(a.elapsedSec, a.distanceM)
         if (a.distanceM >= 1000 && pace != null && (fastest == null || pace < fastest)) {
             fastest = pace
-            broken += NewRecord("Ritmo médio mais rápido", "${RunMath.formatPace(pace)} /km")
+            broken += NewRecord(tr("Ritmo médio mais rápido"), "${RunMath.formatPace(pace)} /km")
         }
         // A primeira atividade de um tipo "quebra" tudo; só vale comemorar a partir da segunda.
         val firstEver = old == TypeRecords()

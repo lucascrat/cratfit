@@ -105,7 +105,7 @@ router.get('/termos', (req, res) => res.type('html').send(page('Termos de uso', 
 <h2>6. Plano grátis, moedas e anúncios</h2>
 <p>No plano grátis, os recursos de inteligência artificial usam moedas, que podem ser obtidas assistindo a vídeos premiados, quando houver anúncios disponíveis. Moedas não têm valor em dinheiro, não podem ser transferidas nem trocadas, e as regras podem mudar.</p>
 <h2>7. Assinatura Premium</h2>
-<p>O Premium é uma assinatura mensal (R$ 19,99; o valor vigente é o mostrado na compra), cobrada pelo Google Play e renovada automaticamente até o cancelamento. Cancele quando quiser em Google Play › Assinaturas; o acesso vale até o fim do período pago. Reembolsos seguem as regras do Google Play e a lei brasileira, incluindo o direito de arrependimento de 7 dias. <b>Excluir a conta não cancela a assinatura</b>: cancele antes no Google Play.</p>
+<p>O Premium é uma assinatura mensal (R$ 22,99; o valor vigente é o mostrado na compra), cobrada pelo Google Play e renovada automaticamente até o cancelamento. Cancele quando quiser em Google Play › Assinaturas; o acesso vale até o fim do período pago. Reembolsos seguem as regras do Google Play e a lei brasileira, incluindo o direito de arrependimento de 7 dias. <b>Excluir a conta não cancela a assinatura</b>: cancele antes no Google Play.</p>
 <h2>8. Segurança nas atividades</h2>
 <p>Ao correr ou pedalar, preste atenção ao trânsito e ao ambiente. O GPS pode ter falhas.</p>
 <h2>9. Responsabilidade e mudanças</h2>

@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.gym
 
+import com.fitcrat.app.i18n.tr
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +83,7 @@ fun GymScreen(onWorkoutSaved: () -> Unit = {}, vm: GymViewModel = viewModel(fact
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.background) {
-                listOf("Treino" + if (draft != null) " •" else "", "Exercícios", "Histórico").forEachIndexed { i, label ->
+                listOf(tr("Treino") + if (draft != null) " •" else "", tr("Exercícios"), tr("Histórico")).forEachIndexed { i, label ->
                     Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
                 }
             }
@@ -105,14 +106,14 @@ private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> 
 
     if (draft == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-            Text("Nenhum treino em andamento", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tr("Nenhum treino em andamento"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Escolha exercícios na biblioteca para montar o treino de hoje.",
+                tr("Escolha exercícios na biblioteca para montar o treino de hoje."),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onPick) { Text("Escolher exercícios") }
+            Button(onClick = onPick) { Text(tr("Escolher exercícios")) }
         }
         return
     }
@@ -130,11 +131,11 @@ private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> 
                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    "${GymMath.doneSets(draft)} séries • ${GymMath.fmtKg(GymMath.volumeKg(draft))} kg de volume",
+                    tr("{0} séries • {1} kg de volume", GymMath.doneSets(draft), GymMath.fmtKg(GymMath.volumeKg(draft))),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = { confirmDiscard = true }) { Text("Descartar", color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { confirmDiscard = true }) { Text(tr("Descartar"), color = MaterialTheme.colorScheme.error) }
         }
 
         LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,13 +144,13 @@ private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> 
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(ex.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            IconButton(onClick = { vm.removeExercise(ei) }) { Icon(Icons.Filled.Close, "Remover exercício") }
+                            IconButton(onClick = { vm.removeExercise(ei) }) { Icon(Icons.Filled.Close, tr("Remover exercício")) }
                         }
                         Row {
-                            Text("Série", Modifier.weight(0.8f), style = MaterialTheme.typography.labelSmall)
+                            Text(tr("Série"), Modifier.weight(0.8f), style = MaterialTheme.typography.labelSmall)
                             Text("kg", Modifier.weight(1.4f), style = MaterialTheme.typography.labelSmall)
-                            Text("Reps", Modifier.weight(1.4f), style = MaterialTheme.typography.labelSmall)
-                            Text("Feita", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                            Text(tr("Reps"), Modifier.weight(1.4f), style = MaterialTheme.typography.labelSmall)
+                            Text(tr("Feita"), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.size(40.dp))
                         }
                         ex.sets.forEachIndexed { si, set ->
@@ -162,13 +163,13 @@ private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> 
                             )
                         }
                         TextButton(onClick = { vm.addSet(ei) }) {
-                            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Text(" Adicionar série")
+                            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Text(tr(" Adicionar série"))
                         }
                     }
                 }
             }
             item {
-                OutlinedButton(onClick = onPick, Modifier.fillMaxWidth()) { Text("+ Adicionar exercício") }
+                OutlinedButton(onClick = onPick, Modifier.fillMaxWidth()) { Text(tr("+ Adicionar exercício")) }
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -179,17 +180,17 @@ private fun ActiveWorkout(vm: GymViewModel, draft: WorkoutDraft?, onPick: () -> 
             modifier = Modifier.fillMaxWidth().padding(12.dp).height(52.dp),
         ) {
             if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("Finalizar treino", fontWeight = FontWeight.Bold)
+            else Text(tr("Finalizar treino"), fontWeight = FontWeight.Bold)
         }
     }
 
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Descartar treino?") },
-            text = { Text("As séries registradas serão perdidas.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard() }) { Text("Descartar") } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Continuar treinando") } },
+            title = { Text(tr("Descartar treino?")) },
+            text = { Text(tr("As séries registradas serão perdidas.")) },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard() }) { Text(tr("Descartar")) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Continuar treinando")) } },
         )
     }
 }
@@ -216,7 +217,7 @@ private fun SetRow(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         Checkbox(checked = done, onCheckedChange = onDone, modifier = Modifier.weight(1f))
-        IconButton(onClick = onRemove, Modifier.size(40.dp)) { Icon(Icons.Filled.Close, "Remover série", Modifier.size(18.dp)) }
+        IconButton(onClick = onRemove, Modifier.size(40.dp)) { Icon(Icons.Filled.Close, tr("Remover série"), Modifier.size(18.dp)) }
     }
 }
 
@@ -243,7 +244,7 @@ private fun Library(vm: GymViewModel, hasWorkout: Boolean, onAdded: () -> Unit) 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         OutlinedTextField(
             value = lib.query, onValueChange = vm::setQuery, singleLine = true,
-            label = { Text("Buscar exercício, músculo ou equipamento") },
+            label = { Text(tr("Buscar exercício, músculo ou equipamento")) },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 8.dp)) {
@@ -255,9 +256,9 @@ private fun Library(vm: GymViewModel, hasWorkout: Boolean, onAdded: () -> Unit) 
             lib.loading && lib.items.isEmpty() -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             lib.error != null && lib.items.isEmpty() -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(lib.error ?: "", color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = vm::retryLibrary) { Text("Tentar de novo") }
+                TextButton(onClick = vm::retryLibrary) { Text(tr("Tentar de novo")) }
             }
-            lib.items.isEmpty() -> Text("Nenhum exercício encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            lib.items.isEmpty() -> Text(tr("Nenhum exercício encontrado."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(lib.items, key = { it.id }) { ex ->
                     Card(
@@ -277,7 +278,7 @@ private fun Library(vm: GymViewModel, hasWorkout: Boolean, onAdded: () -> Unit) 
                                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton(onClick = { vm.addExercise(ex); if (!hasWorkout) onAdded() }) { Icon(Icons.Filled.Add, "Adicionar ao treino") }
+                            IconButton(onClick = { vm.addExercise(ex); if (!hasWorkout) onAdded() }) { Icon(Icons.Filled.Add, tr("Adicionar ao treino")) }
                         }
                     }
                 }
@@ -300,11 +301,11 @@ private fun Library(vm: GymViewModel, hasWorkout: Boolean, onAdded: () -> Unit) 
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                     )
                     ex.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    ex.tips?.takeIf { it.isNotBlank() }?.let { Text("Dica: $it", style = MaterialTheme.typography.bodySmall) }
+                    ex.tips?.takeIf { it.isNotBlank() }?.let { Text(tr("Dica: {0}", it), style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = { Button(onClick = { vm.addExercise(ex); detail = null; onAdded() }) { Text("Adicionar ao treino") } },
-            dismissButton = { TextButton(onClick = { detail = null }) { Text("Fechar") } },
+            confirmButton = { Button(onClick = { vm.addExercise(ex); detail = null; onAdded() }) { Text(tr("Adicionar ao treino")) } },
+            dismissButton = { TextButton(onClick = { detail = null }) { Text(tr("Fechar")) } },
         )
     }
 }
@@ -317,7 +318,7 @@ private fun History(vm: GymViewModel) {
     LaunchedEffect(Unit) { vm.loadHistory() }
     if (history.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-            Text("Seus treinos finalizados aparecem aqui.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Seus treinos finalizados aparecem aqui."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -335,7 +336,7 @@ private fun History(vm: GymViewModel) {
 private fun HistoryCard(a: ActivityDto) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(12.dp)) {
-            Text(a.title ?: "Treino", fontWeight = FontWeight.Bold)
+            Text(a.title ?: tr("Treino"), fontWeight = FontWeight.Bold)
             Text(
                 "${a.created_at?.take(10) ?: ""} • ${a.duration_seconds / 60} min • ${a.calories} kcal",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

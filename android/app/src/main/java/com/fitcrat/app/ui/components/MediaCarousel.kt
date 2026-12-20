@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.components
 
+import com.fitcrat.app.i18n.tr
 import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
@@ -140,7 +141,7 @@ fun FeedVideo(url: String, active: Boolean, modifier: Modifier = Modifier) {
         ) {
             Icon(
                 if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                if (muted) "Ligar som" else "Desligar som", tint = Color.White, modifier = Modifier.size(18.dp),
+                if (muted) tr("Ligar som") else tr("Desligar som"), tint = Color.White, modifier = Modifier.size(18.dp),
             )
         }
     }

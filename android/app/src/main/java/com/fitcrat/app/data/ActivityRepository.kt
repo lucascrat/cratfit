@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +68,7 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
-        SaveResult.Failed(e.message ?: "Erro inesperado")
+        SaveResult.Failed(e.message ?: tr("Erro inesperado"))
     }
 
     /** Reenvia as pendentes. Para no primeiro erro de rede; descarta as que o servidor recusa de vez (4xx). */
@@ -105,11 +106,11 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
         if (resp.isSuccessful && list != null) Result.success(list)
         else Result.failure(Exception(client.errorMessage(resp)))
     } catch (_: IOException) {
-        Result.failure(Exception("Sem conexão"))
+        Result.failure(Exception(tr("Sem conexão")))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
-        Result.failure(Exception(e.message ?: "Erro inesperado"))
+        Result.failure(Exception(e.message ?: tr("Erro inesperado")))
     }
 
     private suspend fun <T> call(block: suspend () -> retrofit2.Response<Envelope<T>>): Result<T> = try {
@@ -118,11 +119,11 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
         if (resp.isSuccessful && data != null) Result.success(data)
         else Result.failure(Exception(client.errorMessage(resp)))
     } catch (_: IOException) {
-        Result.failure(Exception("Sem conexão"))
+        Result.failure(Exception(tr("Sem conexão")))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
-        Result.failure(Exception(e.message ?: "Erro inesperado"))
+        Result.failure(Exception(e.message ?: tr("Erro inesperado")))
     }
 
     suspend fun detail(id: String): Result<ActivityDetailDto> = call { client.api.activityDetail(id) }
@@ -138,10 +139,10 @@ class ActivityRepository(private val client: ApiClient, val pending: PendingActi
         if (resp.isSuccessful && list != null) Result.success(list.mapNotNull { it.toStat() })
         else Result.failure(Exception(client.errorMessage(resp)))
     } catch (_: IOException) {
-        Result.failure(Exception("Sem conexão"))
+        Result.failure(Exception(tr("Sem conexão")))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
-        Result.failure(Exception(e.message ?: "Erro inesperado"))
+        Result.failure(Exception(e.message ?: tr("Erro inesperado")))
     }
 }

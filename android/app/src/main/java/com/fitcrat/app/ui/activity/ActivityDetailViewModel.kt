@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.activity
 
+import com.fitcrat.app.i18n.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -105,7 +106,7 @@ class ActivityDetailViewModel(
             splitDistanceM = splitM, route = a.route,
             dateLabel = runCatching {
                 java.time.OffsetDateTime.parse(a.created_at).atZoneSameInstant(java.time.ZoneId.systemDefault())
-                    .format(java.time.format.DateTimeFormatter.ofPattern("d 'de' MMM", java.util.Locale("pt", "BR")))
+                    .format(java.time.format.DateTimeFormatter.ofPattern(tr("d 'de' MMM"), com.fitcrat.app.i18n.I18n.locale))
             }.getOrNull(),
         )
     }
@@ -121,10 +122,10 @@ class ActivityDetailViewModel(
     fun shareImage(context: android.content.Context, shot: com.fitcrat.app.video.MapShot?) {
         val a = _ui.value.act ?: return
         viewModelScope.launch {
-            val jpeg = postJpeg(a, shot) ?: run { _message.value = "Não foi possível criar a imagem."; return@launch }
+            val jpeg = postJpeg(a, shot) ?: run { _message.value = tr("Não foi possível criar a imagem."); return@launch }
             runCatching { com.fitcrat.app.video.VideoExport.imageFile(context, jpeg) }
                 .onSuccess { _shareImage.value = it }
-                .onFailure { _message.value = "Não foi possível criar a imagem: ${it.message}" }
+                .onFailure { _message.value = tr("Não foi possível criar a imagem: {0}", it.message) }
         }
     }
 
@@ -139,8 +140,8 @@ class ActivityDetailViewModel(
             // mantém a imagem que já existe; só gera uma nova se não houver
             val jpeg = if (a.map_image_url.isNullOrBlank()) postJpeg(a, shot) else null
             social.publish(id, a.description.orEmpty(), jpeg)
-                .onSuccess { _message.value = "Postado no feed da comunidade! 🎉"; load() }
-                .onFailure { e -> _message.value = "Não foi possível postar: ${e.message}" }
+                .onSuccess { _message.value = tr("Postado no feed da comunidade! 🎉"); load() }
+                .onFailure { e -> _message.value = tr("Não foi possível postar: {0}", e.message) }
             _ui.update { it.copy(posting = false) }
         }
     }
@@ -150,7 +151,7 @@ class ActivityDetailViewModel(
         if (!a.is_mine) return
         viewModelScope.launch {
             social.unpublish(id)
-                .onSuccess { _ui.update { s -> s.copy(act = s.act?.copy(is_public = false)) }; _message.value = "Tirado do feed. Só você vê esta atividade." }
+                .onSuccess { _ui.update { s -> s.copy(act = s.act?.copy(is_public = false)) }; _message.value = tr("Tirado do feed. Só você vê esta atividade.") }
                 .onFailure { e -> _message.value = e.message }
         }
     }
@@ -158,7 +159,7 @@ class ActivityDetailViewModel(
     fun makeVideo(context: android.content.Context, shot: com.fitcrat.app.video.MapShot?, options: com.fitcrat.app.video.VideoOptions = com.fitcrat.app.video.VideoOptions()) {
         val a = _ui.value.act ?: return
         if (_video.value.progress != null) return
-        if (a.route.size < 2) { _message.value = "A rota é curta demais para gerar um vídeo."; return }
+        if (a.route.size < 2) { _message.value = tr("A rota é curta demais para gerar um vídeo."); return }
         videoJob = viewModelScope.launch {
             _video.value = VideoState(progress = 0f)
             runCatching {
@@ -173,7 +174,7 @@ class ActivityDetailViewModel(
                 }
             }.onFailure { e ->
                 _video.value = VideoState()
-                if (e !is kotlinx.coroutines.CancellationException) _message.value = "Não foi possível criar o vídeo (${e.message ?: e.javaClass.simpleName})."
+                if (e !is kotlinx.coroutines.CancellationException) _message.value = tr("Não foi possível criar o vídeo ({0}).", e.message ?: e.javaClass.simpleName)
             }
         }
     }
@@ -196,7 +197,7 @@ class ActivityDetailViewModel(
                     com.fitcrat.app.nutrition.ImageEncoder.toJpegBytes(appContext, uri, maxSide = 1600, quality = 82)?.let { social.uploadPostPhoto(it).getOrNull() }
                 }
             }
-            if (urls.isEmpty()) { _message.value = "Não foi possível enviar as fotos."; _ui.update { it.copy(uploadingPhotos = false) }; return@launch }
+            if (urls.isEmpty()) { _message.value = tr("Não foi possível enviar as fotos."); _ui.update { it.copy(uploadingPhotos = false) }; return@launch }
             savePhotos(a.photo_urls + urls)
             _ui.update { it.copy(uploadingPhotos = false) }
         }
@@ -211,7 +212,7 @@ class ActivityDetailViewModel(
     private suspend fun savePhotos(list: List<String>) {
         social.setPhotos(id, list)
             .onSuccess { saved -> _ui.update { s -> s.copy(act = s.act?.copy(photo_urls = saved)) } }
-            .onFailure { e -> _message.value = "Não foi possível salvar as fotos: ${e.message}" }
+            .onFailure { e -> _message.value = tr("Não foi possível salvar as fotos: {0}", e.message) }
     }
 
     fun toggleLike() {

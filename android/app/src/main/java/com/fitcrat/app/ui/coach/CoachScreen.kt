@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.coach
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +74,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private val DAYS = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+private val DAYS get() = listOf(tr("Seg"), tr("Ter"), tr("Qua"), tr("Qui"), tr("Sex"), tr("Sáb"), tr("Dom"))
 private val Dark = Color(0xFF14231A)
 
 private fun typeColor(t: SessionType) = when (t) {
@@ -94,10 +95,12 @@ private fun rememberCoach(): CoachRepository {
 private fun nextSession(p: CoachPlan, today: LocalDate): CoachSession? =
     p.week.sessions.firstOrNull { !it.done && it.day == today } ?: p.week.sessions.firstOrNull { !it.done && it.day.isAfter(today) }
 
+private fun shortDate(d: LocalDate) = d.format(java.time.format.DateTimeFormatter.ofPattern(tr("dd/MM"), com.fitcrat.app.i18n.I18n.locale))
+
 private fun dayLabel(d: LocalDate, today: LocalDate) = when (d) {
-    today -> "Hoje"
-    today.plusDays(1) -> "Amanhã"
-    else -> DAYS[d.dayOfWeek.value - 1] + " %02d/%02d".format(d.dayOfMonth, d.monthValue)
+    today -> tr("Hoje")
+    today.plusDays(1) -> tr("Amanhã")
+    else -> DAYS[d.dayOfWeek.value - 1] + " " + shortDate(d)
 }
 
 /** Cartão da tela de Corrida. */
@@ -117,15 +120,15 @@ fun CoachEntryCard(onOpen: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 val soft = Color.White.copy(alpha = 0.75f)
                 if (p == null) {
-                    Text("Treinador", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("Monte um plano com tiros, intervalados e longão, feito das suas corridas", style = MaterialTheme.typography.bodySmall, color = soft)
+                    Text(tr("Treinador"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Monte um plano com tiros, intervalados e longão, feito das suas corridas"), style = MaterialTheme.typography.bodySmall, color = soft)
                 } else {
                     val n = nextSession(p, today)
                     Text(
-                        when { p.finished -> "Ciclo concluído! 🎉"; n == null -> "Treinos da semana feitos 👏"; else -> "${dayLabel(n.day, today)}: ${n.type.label} • ${CoachText.distance(n.distanceM)}" },
+                        when { p.finished -> tr("Ciclo concluído! 🎉"); n == null -> tr("Treinos da semana feitos 👏"); else -> "${dayLabel(n.day, today)}: ${n.type.label} • ${CoachText.distance(n.distanceM)}" },
                         fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                     )
-                    Text("Treinador • ${p.goal.label} • ${p.week.sessions.count { it.done }} de ${p.week.sessions.size} nesta semana", style = MaterialTheme.typography.bodySmall, color = soft)
+                    Text(tr("Treinador • {0} • {1} de {2} nesta semana", p.goal.label, p.week.sessions.count { it.done }, p.week.sessions.size), style = MaterialTheme.typography.bodySmall, color = soft)
                 }
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
@@ -142,8 +145,8 @@ fun CoachScreen(onBack: () -> Unit, onStart: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Color.White).statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (remake) remake = false else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
-            Text("Treinador", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            IconButton(onClick = { if (remake) remake = false else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Voltar")) }
+            Text(tr("Treinador"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             if (s.loading) CircularProgressIndicator(Modifier.padding(end = 16.dp).size(20.dp), strokeWidth = 2.dp)
         }
         val plan = s.plan
@@ -154,7 +157,7 @@ fun CoachScreen(onBack: () -> Unit, onStart: () -> Unit) {
             if (plan != null && !remake) PlanContent(plan, coach, onStart, onRemake = { remake = true })
             // sem o histórico não dá para montar um plano seguro
             else if (s.acts == null) {
-                if (s.loading) Text("Analisando suas corridas…", Modifier.fillMaxWidth().padding(40.dp), textAlign = TextAlign.Center)
+                if (s.loading) Text(tr("Analisando suas corridas…"), Modifier.fillMaxWidth().padding(40.dp), textAlign = TextAlign.Center)
                 else Retry(s.error, coach)
             } else Setup(coach, s, plan) { remake = false }
         }
@@ -165,8 +168,8 @@ fun CoachScreen(onBack: () -> Unit, onStart: () -> Unit) {
 private fun Retry(error: String?, coach: CoachRepository) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Preciso das suas corridas para montar o plano. ${error ?: ""}", textAlign = TextAlign.Center)
-        TextButton(onClick = { scope.launch { coach.load() } }) { Text("Tentar de novo") }
+        Text(tr("Preciso das suas corridas para montar o plano. {0}", error ?: ""), textAlign = TextAlign.Center)
+        TextButton(onClick = { scope.launch { coach.load() } }) { Text(tr("Tentar de novo")) }
     }
 }
 
@@ -185,23 +188,23 @@ private fun Setup(coach: CoachRepository, s: CoachRepository.State, current: Coa
     val chosen = days.split(",").mapNotNull { it.toIntOrNull() }
 
     Panel(MaterialTheme.colorScheme.primaryContainer) {
-        Text("De onde você parte", fontWeight = FontWeight.Bold)
-        if (f.runs30 == 0) Text("Não achei corridas nos últimos 30 dias. O plano começa com corre e anda e avança conforme você treina.")
+        Text(tr("De onde você parte"), fontWeight = FontWeight.Bold)
+        if (f.runs30 == 0) Text(tr("Não achei corridas nos últimos 30 dias. O plano começa com corre e anda e avança conforme você treina."))
         else {
-            Text("Últimas 4 semanas: ${CoachText.distance(f.weeklyM.roundToInt())} por semana • maior corrida: ${CoachText.distance(f.longest30M.roundToInt())}")
-            f.vdot?.let { Text("5 km estimado hoje: ${RunMath.formatDuration(FitnessMath.predict(it, 5000.0).toLong())}") }
+            Text(tr("Últimas 4 semanas: {0} por semana • maior corrida: {1}", CoachText.distance(f.weeklyM.roundToInt()), CoachText.distance(f.longest30M.roundToInt())))
+            f.vdot?.let { Text(tr("5 km estimado hoje: {0}", RunMath.formatDuration(FitnessMath.predict(it, 5000.0).toLong()))) }
         }
     }
 
-    Section("Qual é a sua meta?")
-    Goal.entries.forEach { g -> Choice(g.label, "${g.detail} • ${g.weeks} semanas", goal == g) { goal = g } }
+    Section(tr("Qual é a sua meta?"))
+    Goal.entries.forEach { g -> Choice(g.label, tr("{0} • {1} semanas", g.detail, g.weeks), goal == g) { goal = g } }
 
-    Section("Nível do treino")
-    Text("Pelo que você já corre, sugiro ${LEVELS[suggested - 1]}.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    LEVELS.forEachIndexed { i, name -> Choice(name, LEVEL_DETAIL[i], level == i + 1, tag = if (suggested == i + 1) "Sugerido" else null) { level = i + 1 } }
-    if (level > suggested) Notice("Acima do que você corre hoje. As distâncias continuam limitadas pela sua maior corrida recente, mas os treinos fortes ficam mais pesados.")
+    Section(tr("Nível do treino"))
+    Text(tr("Pelo que você já corre, sugiro {0}.", LEVELS[suggested - 1]), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+    LEVELS.forEachIndexed { i, name -> Choice(name, LEVEL_DETAIL[i], level == i + 1, tag = if (suggested == i + 1) tr("Sugerido") else null) { level = i + 1 } }
+    if (level > suggested) Notice(tr("Acima do que você corre hoje. As distâncias continuam limitadas pela sua maior corrida recente, mas os treinos fortes ficam mais pesados."))
 
-    Section("Em que dias você pode correr?")
+    Section(tr("Em que dias você pode correr?"))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DAYS.forEachIndexed { i, d ->
             val on = i + 1 in chosen
@@ -215,20 +218,20 @@ private fun Setup(coach: CoachRepository, s: CoachRepository.State, current: Coa
     }
     val valid = chosen.size in 2..6
     Text(
-        if (valid) "${chosen.size} dias por semana • longão: ${DAYS[CoachPlanner.longDay(chosen) - 1]}" else "Escolha de 2 a 6 dias, para sobrar descanso.",
+        if (valid) tr("{0} dias por semana • longão: {1}", chosen.size, DAYS[CoachPlanner.longDay(chosen) - 1]) else tr("Escolha de 2 a 6 dias, para sobrar descanso."),
         color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
     )
-    if (current != null) Notice("O plano atual será substituído. Suas corridas não mudam.")
+    if (current != null) Notice(tr("O plano atual será substituído. Suas corridas não mudam."))
     Button(
         onClick = { busy = true; scope.launch { coach.create(goal, level, chosen); busy = false; onDone() } },
         enabled = valid && !busy, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp),
-    ) { Text("Criar meu plano", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
+    ) { Text(tr("Criar meu plano"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
     Disclaimer()
 }
 
-private val LEVEL_DETAIL = listOf(
-    "Começando ou voltando a correr", "Corre de 10 a 22 km por semana", "Corre de 22 a 38 km por semana",
-    "Corre de 38 a 58 km por semana", "Mais de 58 km por semana",
+private val LEVEL_DETAIL get() = listOf(
+    tr("Começando ou voltando a correr"), tr("Corre de 10 a 22 km por semana"), tr("Corre de 22 a 38 km por semana"),
+    tr("Corre de 38 a 58 km por semana"), tr("Mais de 58 km por semana"),
 )
 
 @Composable
@@ -244,7 +247,7 @@ private fun Choice(title: String, detail: String, on: Boolean, tag: String? = nu
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             tag?.let { Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
-            if (on) { Spacer(Modifier.width(8.dp)); Icon(Icons.Filled.Check, "Escolhido", tint = MaterialTheme.colorScheme.primary) }
+            if (on) { Spacer(Modifier.width(8.dp)); Icon(Icons.Filled.Check, tr("Escolhido"), tint = MaterialTheme.colorScheme.primary) }
         }
     }
 }
@@ -261,7 +264,7 @@ private fun PlanContent(p: CoachPlan, coach: CoachRepository, onStart: () -> Uni
     Panel(Dark, Color.White) {
         Text(p.goal.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
         Text(
-            if (p.finished) "Ciclo concluído" else if (p.walkStage != null) "Adaptação • etapa ${p.walkStage + 1} de 6" else "Semana ${p.weekNo} de ${p.goal.weeks} • ${p.week.phase.label}" + if (p.week.recovery) " (semana leve)" else "",
+            if (p.finished) tr("Ciclo concluído") else if (p.walkStage != null) tr("Adaptação • etapa {0} de 6", p.walkStage + 1) else tr("Semana {0} de {1} • {2}", p.weekNo, p.goal.weeks, p.week.phase.label) + if (p.week.recovery) tr(" (semana leve)") else "",
             fontWeight = FontWeight.SemiBold,
         )
         LinearProgressIndicator(
@@ -270,8 +273,8 @@ private fun PlanContent(p: CoachPlan, coach: CoachRepository, onStart: () -> Uni
         )
         Text(
             when {
-                p.finished -> "Você terminou o ciclo. Hora de uma nova meta."
-                p.week.recovery -> "Menos volume de propósito: é no descanso que o corpo evolui."
+                p.finished -> tr("Você terminou o ciclo. Hora de uma nova meta.")
+                p.week.recovery -> tr("Menos volume de propósito: é no descanso que o corpo evolui.")
                 else -> p.week.phase.detail
             },
             style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f),
@@ -279,47 +282,47 @@ private fun PlanContent(p: CoachPlan, coach: CoachRepository, onStart: () -> Uni
     }
 
     if (p.finished) {
-        Button(onClick = onRemake, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) { Text("Escolher a próxima meta", fontWeight = FontWeight.Bold) }
+        Button(onClick = onRemake, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp)) { Text(tr("Escolher a próxima meta"), fontWeight = FontWeight.Bold) }
     } else {
         val start: (CoachSession) -> Unit = { coach.armed.value = it; onStart() }
         // ---- próximo treino
         val n = nextSession(p, today)
         if (n != null) {
-            Section(if (n.day == today) "Treino de hoje" else "Próximo treino • ${dayLabel(n.day, today)}")
+            Section(if (n.day == today) tr("Treino de hoje") else tr("Próximo treino • {0}", dayLabel(n.day, today)))
             Panel(MaterialTheme.colorScheme.surface) {
                 SessionBody(n)
                 Button(onClick = { start(n) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(54.dp), shape = RoundedCornerShape(18.dp)) {
                     Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(6.dp))
-                    Text(if (n.day == today) "Iniciar treino guiado" else "Fazer agora", fontWeight = FontWeight.Bold)
+                    Text(if (n.day == today) tr("Iniciar treino guiado") else tr("Fazer agora"), fontWeight = FontWeight.Bold)
                 }
             }
         }
 
         // ---- semana
-        Section("Sua semana • ${p.week.sessions.count { it.done }} de ${p.week.sessions.size} feitos")
+        Section(tr("Sua semana • {0} de {1} feitos", p.week.sessions.count { it.done }, p.week.sessions.size))
         p.week.sessions.forEach { WeekRow(it, today, highlight = it.id == n?.id) { start(it) } }
-        Text("A próxima semana aparece na segunda-feira, montada com o que você fizer nesta.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr("A próxima semana aparece na segunda-feira, montada com o que você fizer nesta."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     LevelCard(p, onUp = { confirm = "up" }, onDown = { confirm = "down" })
     Evolution(p)
 
     if (!p.finished && !p.week.eased && p.week.sessions.any { !it.done && !it.day.isBefore(today) }) {
-        OutlinedButton(onClick = { confirm = "ease" }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Estou cansado ou com dor") }
+        OutlinedButton(onClick = { confirm = "ease" }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr("Estou cansado ou com dor")) }
     }
     Why()
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        TextButton(onClick = onRemake) { Text("Refazer plano") }
-        TextButton(onClick = { confirm = "remove" }) { Text("Encerrar plano", color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = onRemake) { Text(tr("Refazer plano")) }
+        TextButton(onClick = { confirm = "remove" }) { Text(tr("Encerrar plano"), color = MaterialTheme.colorScheme.error) }
     }
     Disclaimer()
 
     confirm?.let { c ->
         val (title, text, action) = when (c) {
-            "up" -> Triple("Subir para ${levelName(p.level + 1)}?", "Os treinos que faltam nesta semana são refeitos, com mais volume e treinos fortes mais puxados. Dá para voltar quando quiser.", "Subir de nível")
-            "down" -> Triple("Voltar para ${levelName(p.level - 1)}?", "Os treinos que faltam nesta semana ficam mais leves.", "Voltar")
-            "ease" -> Triple("Aliviar a semana?", "O que falta vira corrida leve e mais curta, e a próxima semana não aumenta. Se a dor continuar ou piorar, pare e procure um profissional de saúde.", "Aliviar")
-            else -> Triple("Encerrar o plano?", "Suas corridas continuam salvas. Você pode criar outro plano depois.", "Encerrar")
+            "up" -> Triple(tr("Subir para {0}?", levelName(p.level + 1)), tr("Os treinos que faltam nesta semana são refeitos, com mais volume e treinos fortes mais puxados. Dá para voltar quando quiser."), tr("Subir de nível"))
+            "down" -> Triple(tr("Voltar para {0}?", levelName(p.level - 1)), tr("Os treinos que faltam nesta semana ficam mais leves."), tr("Voltar##nível"))
+            "ease" -> Triple(tr("Aliviar a semana?"), tr("O que falta vira corrida leve e mais curta, e a próxima semana não aumenta. Se a dor continuar ou piorar, pare e procure um profissional de saúde."), tr("Aliviar"))
+            else -> Triple(tr("Encerrar o plano?"), tr("Suas corridas continuam salvas. Você pode criar outro plano depois."), tr("Encerrar"))
         }
         AlertDialog(
             onDismissRequest = { confirm = null }, title = { Text(title) }, text = { Text(text) },
@@ -329,7 +332,7 @@ private fun PlanContent(p: CoachPlan, coach: CoachRepository, onStart: () -> Uni
                     scope.launch { when (c) { "up" -> coach.setLevel(p.level + 1); "down" -> coach.setLevel(p.level - 1); "ease" -> coach.ease(); else -> coach.remove() } }
                 }) { Text(action) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("Cancelar")) } },
         )
     }
 }
@@ -348,7 +351,7 @@ private fun SessionBody(s: CoachSession) {
             pace?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-    if (s.note.isNotBlank()) Text(s.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (s.note.isNotBlank()) Text(tr(s.note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -361,24 +364,24 @@ private fun WeekRow(s: CoachSession, today: LocalDate, highlight: Boolean, onSta
                 Box(
                     Modifier.size(36.dp).clip(CircleShape).background(if (s.done) MaterialTheme.colorScheme.primary else typeColor(s.type).copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
-                ) { if (s.done) Icon(Icons.Filled.Check, "Feito", tint = Color.White) else Box(Modifier.size(12.dp).clip(CircleShape).background(typeColor(s.type))) }
+                ) { if (s.done) Icon(Icons.Filled.Check, tr("Feito"), tint = Color.White) else Box(Modifier.size(12.dp).clip(CircleShape).background(typeColor(s.type))) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("${dayLabel(s.day, today)} • ${s.type.label}", fontWeight = if (highlight) FontWeight.Black else FontWeight.SemiBold)
                     Text(
                         when {
-                            s.done -> "Feito: ${CoachText.distance(s.doneM ?: s.distanceM)}" + (s.hit?.let { " • ${(it * 100).roundToInt()}% no ritmo" } ?: "")
-                            missed -> "Não feito • ${CoachText.distance(s.distanceM)}"
+                            s.done -> tr("Feito: {0}", CoachText.distance(s.doneM ?: s.distanceM)) + (s.hit?.let { tr(" • {0}% no ritmo", (it * 100).roundToInt()) } ?: "")
+                            missed -> tr("Não feito • {0}", CoachText.distance(s.distanceM))
                             else -> CoachText.distance(s.distanceM)
                         },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Fechar" else "Ver treino", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) tr("Fechar") else tr("Ver treino"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (open) {
                 SessionBody(s)
-                if (!s.done && !highlight) TextButton(onClick = onStart) { Text("Fazer agora") }
+                if (!s.done && !highlight) TextButton(onClick = onStart) { Text(tr("Fazer agora")) }
             }
         }
     }
@@ -388,23 +391,23 @@ private fun WeekRow(s: CoachSession, today: LocalDate, highlight: Boolean, onSta
 private fun LevelCard(p: CoachPlan, onUp: () -> Unit, onDown: () -> Unit) {
     val can = CoachPlanner.canLevelUp(p)
     Panel(if (can) Color(0xFFFFF4D6) else MaterialTheme.colorScheme.surface) {
-        Text("Nível ${p.level} • ${levelName(p.level)}", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+        Text(tr("Nível {0} • {1}", p.level, levelName(p.level)), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
         when {
-            p.level == 5 -> Text("Você está no nível mais alto.")
+            p.level == 5 -> Text(tr("Você está no nível mais alto."))
             can -> {
-                Text("Você cumpriu ${CoachPlanner.WEEKS_TO_LEVEL_UP} semanas boas. Já pode treinar mais forte, se quiser.")
+                Text(tr("Você cumpriu {0} semanas boas. Já pode treinar mais forte, se quiser.", CoachPlanner.WEEKS_TO_LEVEL_UP))
                 Button(onClick = onUp, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF5B301), contentColor = Color(0xFF3D2A00))) {
-                    Text("Subir para ${levelName(p.level + 1)}", fontWeight = FontWeight.Bold)
+                    Text(tr("Subir para {0}", levelName(p.level + 1)), fontWeight = FontWeight.Bold)
                 }
             }
             else -> {
                 val n = p.goodWeeks.coerceAtMost(CoachPlanner.WEEKS_TO_LEVEL_UP)
-                Text(if (p.walkStage != null) "Termine a adaptação para liberar o próximo nível." else "Semanas boas: $n de ${CoachPlanner.WEEKS_TO_LEVEL_UP} para liberar ${levelName(p.level + 1)}.")
+                Text(if (p.walkStage != null) tr("Termine a adaptação para liberar o próximo nível.") else tr("Semanas boas: {0} de {1} para liberar {2}.", n, CoachPlanner.WEEKS_TO_LEVEL_UP, levelName(p.level + 1)))
                 LinearProgressIndicator(progress = { n / CoachPlanner.WEEKS_TO_LEVEL_UP.toFloat() }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
-                Text("Semana boa: pelo menos 80% dos treinos feitos, sem exagerar no esforço.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Semana boa: pelo menos 80% dos treinos feitos, sem exagerar no esforço."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (p.level > 1 && p.walkStage == null && !p.finished) TextButton(onClick = onDown) { Text("Está pesado: voltar um nível") }
+        if (p.level > 1 && p.walkStage == null && !p.finished) TextButton(onClick = onDown) { Text(tr("Está pesado: voltar um nível")) }
     }
 }
 
@@ -414,17 +417,17 @@ private fun Evolution(p: CoachPlan) {
     val now = FitnessMath.predict(p.vdot, 5000.0)
     val gain = FitnessMath.predict(p.startVdot, 5000.0) - now
     Panel(MaterialTheme.colorScheme.surface) {
-        Text("Sua evolução", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
-        Text("5 km estimado: ${RunMath.formatDuration(now.toLong())}" + if (gain >= 5) " • ${ProgressMath.formatDelta(gain)} mais rápido que no início" else "", fontWeight = FontWeight.SemiBold)
-        listOf("Leve" to z.easy, "Ritmo" to z.tempo, "Intervalado" to z.interval, "Tiros" to z.rep).forEach { (name, r) ->
+        Text(tr("Sua evolução"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+        Text(tr("5 km estimado: {0}", RunMath.formatDuration(now.toLong())) + if (gain >= 5) tr(" • {0} mais rápido que no início", ProgressMath.formatDelta(gain)) else "", fontWeight = FontWeight.SemiBold)
+        listOf(tr("Leve") to z.easy, tr("Ritmo##treino") to z.tempo, tr("Intervalado") to z.interval, tr("Tiros") to z.rep).forEach { (name, r) ->
             Row(Modifier.fillMaxWidth()) {
                 Text(name, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${CoachText.pace(r.first)} a ${CoachText.pace(r.last)} /km", fontWeight = FontWeight.SemiBold)
+                Text(tr("{0} a {1} /km", CoachText.pace(r.first), CoachText.pace(r.last)), fontWeight = FontWeight.SemiBold)
             }
         }
         p.history.takeLast(4).reversed().forEach { w ->
             val d = LocalDate.parse(w.start)
-            Text("Semana de %02d/%02d: ${w.done} de ${w.total} treinos • ${CoachText.distance(w.meters)}${if (w.good) " ✓" else ""}".format(d.dayOfMonth, d.monthValue), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Semana de {0}: {1} de {2} treinos • {3}{4}", shortDate(d), w.done, w.total, CoachText.distance(w.meters), if (w.good) " ✓" else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -434,21 +437,21 @@ private fun Why() {
     var open by rememberSaveable { mutableStateOf(false) }
     Panel(MaterialTheme.colorScheme.surface) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
-            Text("Como o plano é montado", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) "Fechar" else "Abrir")
+            Text(tr("Como o plano é montado"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, if (open) tr("Fechar") else tr("Abrir"))
         }
         if (open) listOf(
-            "Nenhum treino do plano passa de 10% acima da sua corrida mais longa dos últimos 30 dias. Em um estudo com 5.205 corredores, passar disso aumentou as lesões (Frandsen, 2025). O teste da meta é a exceção.",
-            "Os ritmos vêm do seu melhor desempenho recente, pela fórmula de Daniels e Gilbert (1979), e mudam quando você melhora.",
-            "A maior parte é leve, com 1 ou 2 treinos fortes por semana separados por descanso.",
-            "A cada quatro semanas, uma é mais leve. Antes do teste, o volume cai cerca de metade e a intensidade fica (Bosquet, 2007).",
+            tr("Nenhum treino do plano passa de 10% acima da sua corrida mais longa dos últimos 30 dias. Em um estudo com 5.205 corredores, passar disso aumentou as lesões (Frandsen, 2025). O teste da meta é a exceção."),
+            tr("Os ritmos vêm do seu melhor desempenho recente, pela fórmula de Daniels e Gilbert (1979), e mudam quando você melhora."),
+            tr("A maior parte é leve, com 1 ou 2 treinos fortes por semana separados por descanso."),
+            tr("A cada quatro semanas, uma é mais leve. Antes do teste, o volume cai cerca de metade e a intensidade fica (Bosquet, 2007)."),
         ).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
     }
 }
 
 @Composable
 private fun Disclaimer() = Text(
-    "O plano é uma orientação geral e não substitui um treinador ou médico. Se você tem alguma condição de saúde ou está parado há muito tempo, converse com um médico antes. Pare se sentir dor no peito, tontura ou falta de ar fora do normal.",
+    tr("O plano é uma orientação geral e não substitui um treinador ou médico. Se você tem alguma condição de saúde ou está parado há muito tempo, converse com um médico antes. Pare se sentir dor no peito, tontura ou falta de ar fora do normal."),
     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 

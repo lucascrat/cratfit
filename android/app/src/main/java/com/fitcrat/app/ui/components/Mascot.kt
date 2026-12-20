@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.components
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -186,13 +187,13 @@ fun SnapCameraButton(modifier: Modifier = Modifier, size: Dp = 68.dp) {
                 .background(Brush.linearGradient(listOf(Color(0xFF22C55E), Color(0xFF15803D)))),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.PhotoCamera, "Foto do prato", tint = Color.White, modifier = Modifier.size(size * 0.46f))
+            Icon(Icons.Filled.PhotoCamera, tr("Foto do prato"), tint = Color.White, modifier = Modifier.size(size * 0.46f))
         }
         Box(
             Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).clip(CircleShape).background(Gold),
             contentAlignment = Alignment.Center,
         ) {
-            Text("IA", color = Color(0xFF3B2A00), fontWeight = FontWeight.Black, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+            Text(tr("IA"), color = Color(0xFF3B2A00), fontWeight = FontWeight.Black, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
         }
     }
 }
@@ -216,17 +217,17 @@ fun SnapMealCard(onClick: () -> Unit) {
                 AiMascot(size = 120.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(Modifier.clip(CircleShape).background(Gold)) {
-                        Text("NOVO • IA", color = Color(0xFF3B2A00), fontWeight = FontWeight.Black, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                        Text(tr("NOVO • IA"), color = Color(0xFF3B2A00), fontWeight = FontWeight.Black, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }
-                    Text("Fotografe seu prato", color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp, lineHeight = 24.sp)
-                    Text("O Crati reconhece os alimentos e calcula calorias e macros em segundos.", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 17.sp)
+                    Text(tr("Fotografe seu prato"), color = Color.White, fontWeight = FontWeight.Black, fontSize = 22.sp, lineHeight = 24.sp)
+                    Text(tr("O Crati reconhece os alimentos e calcula calorias e macros em segundos."), color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 17.sp)
                     Row(
                         Modifier.clip(CircleShape).background(Color.White).padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Filled.PhotoCamera, null, tint = Color(0xFF16A34A), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Tirar foto agora", color = Color(0xFF14532D), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(tr("Tirar foto agora"), color = Color(0xFF14532D), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
             }
@@ -246,8 +247,8 @@ fun SnapMealBanner(onClick: () -> Unit) {
         Row(Modifier.padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             AiMascot(size = 84.dp, mood = MascotMood.Waving)
             Column(Modifier.weight(1f)) {
-                Text("Registre com uma foto", fontWeight = FontWeight.Black, fontSize = 17.sp, color = Color(0xFF14231A))
-                Text("Aponte a câmera para o prato e pronto.", fontSize = 13.sp, color = Color(0xFF5C6F63))
+                Text(tr("Registre com uma foto"), fontWeight = FontWeight.Black, fontSize = 17.sp, color = Color(0xFF14231A))
+                Text(tr("Aponte a câmera para o prato e pronto."), fontSize = 13.sp, color = Color(0xFF5C6F63))
             }
             Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF16A34A)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.PhotoCamera, null, tint = Color.White)

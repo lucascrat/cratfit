@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.social
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -78,7 +79,7 @@ class UserProfileViewModel(
     }
 
     fun openPeople(followers: Boolean) {
-        _people.value = PeopleUi(if (followers) "Seguidores" else "Seguindo")
+        _people.value = PeopleUi(if (followers) tr("Seguidores") else tr("Seguindo"))
         viewModelScope.launch {
             (if (followers) repo.followers(userId) else repo.following(userId))
                 .onSuccess { l -> _people.update { it?.copy(items = l, loading = false) } }
@@ -101,13 +102,13 @@ class UserProfileViewModel(
         viewModelScope.launch {
             val bytes = withContext(Dispatchers.IO) { ImageEncoder.toJpegBytes(appContext, uri, 640, square = true, quality = 85) }
             if (bytes == null) {
-                _ui.update { it.copy(uploading = false) }; _message.value = "Não foi possível ler a foto."; return@launch
+                _ui.update { it.copy(uploading = false) }; _message.value = tr("Não foi possível ler a foto."); return@launch
             }
             repo.setAvatar(bytes)
                 .onSuccess { u ->
                     auth.user.value?.let { cur -> auth.updateUser(cur.copy(avatar_url = u.avatar_url, bio = u.bio)) }
                     _ui.update { s -> s.copy(uploading = false, user = s.user?.copy(avatar_url = u.avatar_url)) }
-                    _message.value = "Foto de perfil atualizada!"
+                    _message.value = tr("Foto de perfil atualizada!")
                 }
                 .onFailure { e -> _ui.update { it.copy(uploading = false) }; _message.value = e.message }
         }
@@ -118,7 +119,7 @@ class UserProfileViewModel(
             .onSuccess { u ->
                 auth.user.value?.let { cur -> auth.updateUser(cur.copy(bio = u.bio)) }
                 _ui.update { s -> s.copy(user = s.user?.copy(bio = u.bio)) }
-                _message.value = "Perfil atualizado."
+                _message.value = tr("Perfil atualizado.")
             }
             .onFailure { e -> _message.value = e.message }
     }
@@ -144,7 +145,7 @@ class UserProfileViewModel(
         repo.unpublish(item.id)
             .onSuccess {
                 _ui.update { s -> s.copy(posts = s.posts.filterNot { it.id == item.id }, user = s.user?.copy(posts_count = ((s.user.posts_count ?: 1.0) - 1).coerceAtLeast(0.0))) }
-                _message.value = "Atividade retirada do feed."
+                _message.value = tr("Atividade retirada do feed.")
             }
             .onFailure { e -> _message.value = e.message }
     }

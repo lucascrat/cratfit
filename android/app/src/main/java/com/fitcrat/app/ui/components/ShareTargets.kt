@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.components
 
+import com.fitcrat.app.i18n.tr
 import android.Manifest
 import android.content.Context
 import android.os.Build
@@ -88,11 +89,11 @@ fun ShareIconsRow(file: File, mime: String, onMessage: (String) -> Unit, dark: B
     val labelColor = if (dark) Color.White else MaterialTheme.colorScheme.onSurface
     fun save() = scope.launch {
         VideoExport.saveToGallery(context, file)
-            .onSuccess { saved = true; onMessage(if (mime.startsWith("image")) "Imagem salva na galeria (Imagens/FitCrat)." else "Vídeo salvo na galeria (Filmes/FitCrat).") }
-            .onFailure { onMessage("Não foi possível salvar: ${it.message}") }
+            .onSuccess { saved = true; onMessage(if (mime.startsWith("image")) tr("Imagem salva na galeria (Imagens/FitCrat).") else tr("Vídeo salvo na galeria (Filmes/FitCrat).")) }
+            .onFailure { onMessage(tr("Não foi possível salvar: {0}", it.message)) }
     }
     val storage = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) save() else onMessage("Sem permissão para salvar na galeria.")
+        if (ok) save() else onMessage(tr("Sem permissão para salvar na galeria."))
     }
 
     Row(
@@ -104,10 +105,10 @@ fun ShareIconsRow(file: File, mime: String, onMessage: (String) -> Unit, dark: B
                 if (!VideoExport.shareFile(context, file, mime, app.pkg)) VideoExport.shareFile(context, file, mime, null)
             }) { Image(app.icon, null, Modifier.size(58.dp).clip(CircleShape)) }
         }
-        ShareCircle(if (saved) "Salvo" else "Salvar", labelColor, onClick = {
+        ShareCircle(if (saved) tr("Salvo") else tr("Salvar"), labelColor, onClick = {
             if (Build.VERSION.SDK_INT < 29) storage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else save()
         }) { RoundIcon(if (saved) Icons.Filled.Check else Icons.Filled.Download, MaterialTheme.colorScheme.primary) }
-        ShareCircle("Outros", labelColor, onClick = { VideoExport.shareFile(context, file, mime, null) }) {
+        ShareCircle(tr("Outros"), labelColor, onClick = { VideoExport.shareFile(context, file, mime, null) }) {
             RoundIcon(Icons.Filled.MoreHoriz, if (dark) Color(0xFF3A4A40) else Color(0xFF5C6F63))
         }
     }
@@ -138,13 +139,13 @@ fun ImageShareSheet(file: File, onClose: () -> Unit, onMessage: (String) -> Unit
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose) {
         Column(Modifier.padding(bottom = 24.dp)) {
             coil.compose.AsyncImage(
-                model = file, contentDescription = "Imagem da atividade",
+                model = file, contentDescription = tr("Imagem da atividade"),
                 modifier = Modifier.padding(horizontal = 24.dp).align(Alignment.CenterHorizontally)
                     .size(260.dp).clip(MaterialTheme.shapes.large),
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             )
             Text(
-                "Compartilhe sua atividade", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
+                tr("Compartilhe sua atividade"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 12.dp),
             )
             ShareIconsRow(file, "image/jpeg", onMessage)

@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 import java.io.IOException
 
@@ -46,11 +47,11 @@ class WalletRepository(private val client: ApiClient) {
             else -> ClaimResult.Failed(client.errorMessage(r))
         }
     } catch (_: IOException) {
-        ClaimResult.Failed("Sem conexão com o servidor.")
+        ClaimResult.Failed(tr("Sem conexão com o servidor."))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        ClaimResult.Failed(e.message ?: "Erro")
+        ClaimResult.Failed(e.message ?: tr("Erro"))
     }
 
     suspend fun verifySubscription(token: String): Result<WalletDto> =
@@ -61,7 +62,7 @@ class WalletRepository(private val client: ApiClient) {
         val body = r.body()?.data
         if (r.isSuccessful && body != null) Result.success(body) else Result.failure(Exception(client.errorMessage(r)))
     } catch (_: IOException) {
-        Result.failure(Exception("Sem conexão com o servidor."))
+        Result.failure(Exception(tr("Sem conexão com o servidor.")))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {

@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.components
 
+import com.fitcrat.app.i18n.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -64,7 +65,7 @@ fun <T : Any> PhotoPickerRow(
                     Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))
                         .clickable { onChange(photos - p) },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.Close, "Tirar foto", tint = Color.White, modifier = Modifier.size(14.dp)) }
+                ) { Icon(Icons.Filled.Close, tr("Tirar foto"), tint = Color.White, modifier = Modifier.size(14.dp)) }
             }
         }
         if (left > 0) item {
@@ -75,7 +76,7 @@ fun <T : Any> PhotoPickerRow(
                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(Icons.Filled.AddPhotoAlternate, null, tint = MaterialTheme.colorScheme.primary)
-                Text(if (photos.isEmpty()) "Fotos" else "$left vagas", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                Text(if (photos.isEmpty()) tr("Fotos") else tr("{0} vagas", left), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
             }
         }
     }

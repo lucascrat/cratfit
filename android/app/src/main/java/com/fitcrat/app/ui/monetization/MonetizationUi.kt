@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.monetization
 
+import com.fitcrat.app.i18n.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -87,7 +88,12 @@ import java.time.format.DateTimeFormatter
 
 private val Gold = Color(0xFFF5B301)
 private val GoldDark = Color(0xFFB7791F)
-private const val FALLBACK_PRICE = "R$ 19,99"
+private const val FALLBACK_PRICE = "R$ 22,99"
+
+/** Preço da loja na moeda da pessoa. Sem resposta da loja, o preço do Brasil só aparece em português; nos outros idiomas, null. */
+@Composable
+private fun premiumPrice(mon: Monetization): String? =
+    mon.billing.price.collectAsStateWithLifecycle().value ?: FALLBACK_PRICE.takeIf { com.fitcrat.app.i18n.I18n.locale.language == "pt" }
 
 @Composable
 fun rememberMonetization(): Monetization {
@@ -119,7 +125,7 @@ fun CoinChip(modifier: Modifier = Modifier, dark: Boolean = false) {
             if (w.premium) {
                 Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(16.dp), tint = Gold)
                 Spacer(Modifier.width(4.dp))
-                Text("Premium", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                Text(tr("Premium"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
             } else {
                 CoinDot(16)
                 Spacer(Modifier.width(5.dp))
@@ -152,11 +158,11 @@ fun PlanCard() {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (w?.premium == true) {
-                    Text("FitCrat Premium ativo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("IA ilimitada e sem anúncios" + (formatDate(w.premium_until)?.let { " • renova em $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                    Text(tr("FitCrat Premium ativo"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("IA ilimitada e sem anúncios") + (formatDate(w.premium_until)?.let { tr(" • renova em {0}", it) } ?: ""), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
                 } else {
-                    Text("Plano grátis • ${w?.coins ?: "–"} moedas", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("Seja Premium: IA ilimitada e sem anúncios por $FALLBACK_PRICE/mês", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+                    Text(tr("Plano grátis • {0} moedas", w?.coins ?: "–"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(premiumPrice(mon)?.let { tr("Seja Premium: IA ilimitada e sem anúncios por {0}/mês", it) } ?: tr("IA ilimitada e sem anúncios"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
                 }
             }
             Text("›", style = MaterialTheme.typography.headlineMedium, color = Gold)
@@ -172,14 +178,14 @@ fun PrivacyLinks() {
         TextButton(onClick = {
             val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/privacidade"
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-        }) { Text("Política de privacidade") }
+        }) { Text(tr("Política de privacidade")) }
         TextButton(onClick = {
             val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/termos"
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-        }) { Text("Termos de uso") }
+        }) { Text(tr("Termos de uso")) }
         if (Ads.needsPrivacyOptions(context)) {
             TextButton(onClick = { context.findActivity()?.let(Ads::showPrivacyOptions) }) {
-                Text("Opções de privacidade dos anúncios")
+                Text(tr("Opções de privacidade dos anúncios"))
             }
         }
     }
@@ -220,7 +226,7 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
             scope.launch {
                 when (val r = mon.watchRewarded(activity, kind)) {
                     is RewardOutcome.Earned -> { toastEarned(context, r); mon.completePrompt() }
-                    RewardOutcome.NotWatched -> error = "Assista o vídeo até o fim para ganhar as moedas."
+                    RewardOutcome.NotWatched -> error = tr("Assista o vídeo até o fim para ganhar as moedas.")
                     is RewardOutcome.Failed -> error = r.message
                 }
                 watching = null
@@ -234,25 +240,25 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                 CoinDot(64)
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    if (outOfCoins) "Suas moedas acabaram" else "Ganhe moedas grátis",
+                    if (outOfCoins) tr("Suas moedas acabaram") else tr("Ganhe moedas grátis"),
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     buildString {
                         if (!BuildConfig.ADS_ENABLED) {
-                            append("Cada uso da IA custa 1 moeda. Os vídeos que dão moedas chegam em breve.")
+                            append(tr("Cada uso da IA custa 1 moeda. Os vídeos que dão moedas chegam em breve."))
                             return@buildString
                         }
-                        if (feature != null) append("Para usar $feature, ")
-                        append(if (feature != null) "assista" else "Assista")
-                        append(" um vídeo e ganhe até $full moedas. Cada uso da IA custa 1 moeda.")
+                        if (feature != null) append(tr("Para usar {0}, ", feature))
+                        append(if (feature != null) tr("assista") else tr("Assista"))
+                        append(tr(" um vídeo e ganhe até {0} moedas. Cada uso da IA custa 1 moeda.", full))
                     },
                     textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 wallet?.let {
                     Spacer(Modifier.height(6.dp))
-                    Text("Saldo: ${it.coins} moeda${if (it.coins == 1) "" else "s"}", fontWeight = FontWeight.Bold, color = GoldDark)
+                    Text(tr("Saldo: {0} moeda{1}", it.coins, if (it.coins == 1) "" else "s"), fontWeight = FontWeight.Bold, color = GoldDark)
                 }
                 error?.let {
                     Spacer(Modifier.height(8.dp))
@@ -270,7 +276,7 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                         else {
                             Icon(Icons.Filled.PlayCircle, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Assistir vídeo: +$full moedas", fontWeight = FontWeight.Bold)
+                            Text(tr("Assistir vídeo: +{0} moedas", full), fontWeight = FontWeight.Bold)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -283,7 +289,7 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                         else {
                             CoinDot(18)
                             Spacer(Modifier.width(8.dp))
-                            Text("Anúncio curto: +$short moedas")
+                            Text(tr("Anúncio curto: +{0} moedas", short))
                         }
                     }
                 }
@@ -295,16 +301,16 @@ private fun CoinPromptDialog(mon: Monetization, feature: String?, outOfCoins: Bo
                 ) {
                     Icon(Icons.Filled.WorkspacePremium, null, tint = GoldDark)
                     Spacer(Modifier.width(8.dp))
-                    Text("Premium sem anúncios • $FALLBACK_PRICE/mês")
+                    Text(premiumPrice(mon)?.let { tr("Premium sem anúncios • {0}/mês", it) } ?: tr("FitCrat Premium"))
                 }
-                TextButton(onClick = mon::dismissPrompt, enabled = !loading) { Text("Agora não") }
+                TextButton(onClick = mon::dismissPrompt, enabled = !loading) { Text(tr("Agora não")) }
             }
         }
     }
 }
 
 private fun toastEarned(context: Context, r: RewardOutcome.Earned) =
-    Toast.makeText(context, "+${r.amount} moedas! Saldo: ${r.coins}", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, tr("+{0} moedas! Saldo: {1}", r.amount, r.coins), Toast.LENGTH_SHORT).show()
 
 /** Aviso exigido pelo AdMob antes do intersticial premiado: diz o prêmio, conta 5 s e deixa recusar. */
 @Composable
@@ -327,14 +333,14 @@ private fun ShortOfferDialog(mon: Monetization) {
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 CoinDot(56)
                 Spacer(Modifier.height(12.dp))
-                Text("Ganhe +$amount moedas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text(tr("Ganhe +{0} moedas", amount), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                 Spacer(Modifier.height(6.dp))
-                Text("Assista um anúncio curto até o fim e use as moedas na IA.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Assista um anúncio curto até o fim e use as moedas na IA."), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(14.dp))
                 if (left > 0) {
-                    Text("O anúncio começa em ${left}s", fontWeight = FontWeight.Bold, color = GoldDark)
+                    Text(tr("O anúncio começa em {0}s", left), fontWeight = FontWeight.Bold, color = GoldDark)
                     Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = mon::dismissShortOffer, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Não, obrigado") }
+                    OutlinedButton(onClick = mon::dismissShortOffer, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text(tr("Não, obrigado")) }
                 } else CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp, color = Gold)
             }
         }
@@ -345,9 +351,8 @@ private fun ShortOfferDialog(mon: Monetization) {
 private fun PremiumDialog(mon: Monetization) {
     val context = LocalContext.current
     val wallet by mon.wallet.collectAsStateWithLifecycle()
-    val storePrice by mon.billing.price.collectAsStateWithLifecycle()
     val busy by mon.billing.busy.collectAsStateWithLifecycle()
-    val price = storePrice ?: FALLBACK_PRICE
+    val price = premiumPrice(mon)
     val premium = wallet?.premium == true
 
     Dialog(onDismissRequest = mon::closePremium, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -359,20 +364,20 @@ private fun PremiumDialog(mon: Monetization) {
                 Spacer(Modifier.height(40.dp))
                 Icon(Icons.Filled.WorkspacePremium, null, Modifier.size(84.dp), tint = Gold)
                 Spacer(Modifier.height(10.dp))
-                Text("FitCrat Premium", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White)
+                Text(tr("FitCrat Premium"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Color.White)
                 Text(
-                    if (premium) "Você é Premium. Obrigado por apoiar o FitCrat!" else "Treine sem limites e sem interrupções",
+                    if (premium) tr("Você é Premium. Obrigado por apoiar o FitCrat!") else tr("Treine sem limites e sem interrupções"),
                     color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(28.dp))
-                Benefit(Icons.Filled.RestaurantMenu, "Foto do prato ilimitada", "Calorias e macros de todas as refeições, sem moedas")
-                Benefit(Icons.Filled.Psychology, "Personal IA e análises do Crati", "Converse e analise treinos à vontade")
-                Benefit(Icons.Filled.Block, "Zero anúncios", "Sem vídeos premiados e sem banners")
+                Benefit(Icons.Filled.RestaurantMenu, tr("Foto do prato ilimitada"), tr("Calorias e macros de todas as refeições, sem moedas"))
+                Benefit(Icons.Filled.Psychology, tr("Personal IA e análises do Crati"), tr("Converse e analise treinos à vontade"))
+                Benefit(Icons.Filled.Block, tr("Zero anúncios"), tr("Sem vídeos premiados e sem banners"))
                 Spacer(Modifier.height(28.dp))
 
                 if (premium) {
                     formatDate(wallet?.premium_until)?.let {
-                        Text("Assinatura válida até $it", color = Gold, fontWeight = FontWeight.Bold)
+                        Text(tr("Assinatura válida até {0}", it), color = Gold, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(12.dp))
                     }
                     OutlinedButton(
@@ -381,14 +386,14 @@ private fun PremiumDialog(mon: Monetization) {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         },
                         modifier = Modifier.fillMaxWidth().height(50.dp),
-                    ) { Text("Gerenciar assinatura no Google Play", color = Color.White) }
+                    ) { Text(tr("Gerenciar assinatura no Google Play"), color = Color.White) }
                 } else {
                     Surface(shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.06f), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Plano mensal", color = Color.White.copy(alpha = 0.7f))
-                            Row(verticalAlignment = Alignment.Bottom) {
+                            Text(tr("Plano mensal"), color = Color.White.copy(alpha = 0.7f))
+                            if (price != null) Row(verticalAlignment = Alignment.Bottom) {
                                 Text(price, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black, color = Color.White)
-                                Text("/mês", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+                                Text(tr("/mês"), color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
                             }
                         }
                     }
@@ -400,24 +405,24 @@ private fun PremiumDialog(mon: Monetization) {
                         colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color(0xFF3D2A00)),
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color(0xFF3D2A00))
-                        else Text("Assinar por $price/mês", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+                        else Text(price?.let { tr("Assinar por {0}/mês", it) } ?: tr("Assinar"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
                     }
-                    TextButton(onClick = mon.billing::restore, enabled = !busy) { Text("Já assinei: restaurar compra", color = Color.White.copy(alpha = 0.8f)) }
+                    TextButton(onClick = mon.billing::restore, enabled = !busy) { Text(tr("Já assinei: restaurar compra"), color = Color.White.copy(alpha = 0.8f)) }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Cobrança mensal pelo Google Play. Renova automaticamente; cancele quando quiser em Google Play › Assinaturas.",
+                        tr("Cobrança mensal pelo Google Play. Renova automaticamente; cancele quando quiser em Google Play › Assinaturas."),
                         style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "No plano grátis: cada uso da IA custa 1 moeda; vídeo premiado dá até ${mon.rewardAmount(RewardKind.Full)} moedas.",
+                        tr("No plano grátis: cada uso da IA custa 1 moeda; vídeo premiado dá até {0} moedas.", mon.rewardAmount(RewardKind.Full)),
                         style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center,
                     )
                 }
                 Spacer(Modifier.height(80.dp))
             }
             IconButton(onClick = mon::closePremium, modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 8.dp)) {
-                Icon(Icons.Filled.Close, "Fechar", tint = Color.White)
+                Icon(Icons.Filled.Close, tr("Fechar"), tint = Color.White)
             }
         }
     }
@@ -497,5 +502,5 @@ private fun bindNative(view: NativeAdView, ad: NativeAd) {
 }
 
 private fun formatDate(iso: String?): String? = runCatching {
-    OffsetDateTime.parse(iso).format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    OffsetDateTime.parse(iso).format(DateTimeFormatter.ofPattern(tr("dd/MM/yyyy")))
 }.getOrNull()

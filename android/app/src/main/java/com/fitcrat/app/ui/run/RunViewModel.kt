@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.run
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -61,8 +62,8 @@ class RunViewModel(
                 photos.mapNotNull { com.fitcrat.app.nutrition.ImageEncoder.toJpegBytes(appContext, it, maxSide = 1600, quality = 82) }
             }
             social.publish(offer.activityId, caption, jpeg, extra)
-                .onSuccess { _postOffer.value = null; _message.value = "Postado no feed da comunidade! 🎉" }
-                .onFailure { e -> _postOffer.value = offer.copy(posting = false); _message.value = "Não foi possível postar: ${e.message}" }
+                .onSuccess { _postOffer.value = null; _message.value = tr("Postado no feed da comunidade! 🎉") }
+                .onFailure { e -> _postOffer.value = offer.copy(posting = false); _message.value = tr("Não foi possível postar: {0}", e.message) }
         }
     }
 
@@ -100,7 +101,7 @@ class RunViewModel(
 
     fun makeVideo(input: com.fitcrat.app.video.VideoInput, shot: com.fitcrat.app.video.MapShot?) {
         if (_video.value.progress != null) return
-        if (input.route.size < 2) { _message.value = "A rota é curta demais para gerar um vídeo."; return }
+        if (input.route.size < 2) { _message.value = tr("A rota é curta demais para gerar um vídeo."); return }
         videoJob = viewModelScope.launch {
             _video.value = VideoUi(progress = 0f)
             runCatching {
@@ -116,7 +117,7 @@ class RunViewModel(
             }
                 .onFailure { e ->
                     _video.value = if (e is kotlinx.coroutines.CancellationException) VideoUi()
-                    else VideoUi(error = "Não foi possível criar o vídeo neste aparelho (${e.message ?: e.javaClass.simpleName}).")
+                    else VideoUi(error = tr("Não foi possível criar o vídeo neste aparelho ({0}).", e.message ?: e.javaClass.simpleName))
                 }
         }
     }
@@ -203,15 +204,15 @@ class RunViewModel(
 
     /** Título sugerido: "Corrida da manhã", etc. */
     fun defaultTitle(type: String): String {
-        coach.guide.state.value?.takeIf { it.runId == tracker.state.value.id }?.let { return "Treino: ${it.session.type.label}" }
+        coach.guide.state.value?.takeIf { it.runId == tracker.state.value.id }?.let { return tr("Treino: {0}", it.session.type.label) }
         val hour = LocalTime.now().hour
         val period = when {
-            hour < 5 -> "da madrugada"
-            hour < 12 -> "da manhã"
-            hour < 18 -> "da tarde"
-            else -> "da noite"
+            hour < 5 -> tr("da madrugada")
+            hour < 12 -> tr("da manhã")
+            hour < 18 -> tr("da tarde")
+            else -> tr("da noite")
         }
-        return "${typeLabel(type)} $period"
+        return tr("{0} {1}##título", typeLabel(type), period)
     }
 
     /** Reenvia pendentes e recarrega o histórico. */
@@ -220,7 +221,7 @@ class RunViewModel(
             _loading.value = true
             if (profile.profile.value == null) profile.load()
             val synced = repo.syncPending()
-            if (synced > 0) _message.value = "$synced atividade(s) pendente(s) enviada(s)."
+            if (synced > 0) _message.value = tr("{0} atividade(s) pendente(s) enviada(s).", synced)
             repo.recent(50).onSuccess { list ->
                 _history.value = list
                 records.seed(list.filter { it.type != "gym" }.map {
@@ -241,9 +242,9 @@ class RunViewModel(
         viewModelScope.launch {
             _saving.value = true
             when (val r = repo.save(req)) {
-                is SaveResult.Sent -> { r.id?.let { _postOffer.value = PostOffer(it, forVideo.input, shot) }; _lastRun.value = forVideo.copy(activityId = r.id); _newRecords.value = records.register(summary); val trained = coach.onRunSaved(snapshot, effort, r.id); tracker.reset(); _message.value = if (trained != null) "Treino concluído e marcado no seu plano! 💪" else "Atividade salva!"; refresh(); viewModelScope.launch { coach.load() } }
-                SaveResult.Queued -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); coach.onRunSaved(snapshot, effort, null); tracker.reset(); _message.value = "Sem internet: a atividade será enviada quando houver conexão." }
-                is SaveResult.Failed -> _message.value = "Não foi possível salvar: ${r.message}"
+                is SaveResult.Sent -> { r.id?.let { _postOffer.value = PostOffer(it, forVideo.input, shot) }; _lastRun.value = forVideo.copy(activityId = r.id); _newRecords.value = records.register(summary); val trained = coach.onRunSaved(snapshot, effort, r.id); tracker.reset(); _message.value = if (trained != null) tr("Treino concluído e marcado no seu plano! 💪") else tr("Atividade salva!"); refresh(); viewModelScope.launch { coach.load() } }
+                SaveResult.Queued -> { _lastRun.value = forVideo; _newRecords.value = records.register(summary); coach.onRunSaved(snapshot, effort, null); tracker.reset(); _message.value = tr("Sem internet: a atividade será enviada quando houver conexão.") }
+                is SaveResult.Failed -> _message.value = tr("Não foi possível salvar: {0}", r.message)
             }
             _saving.value = false
         }
@@ -277,9 +278,9 @@ class RunViewModel(
 
     companion object {
         fun typeLabel(type: String) = when (type) {
-            "walking" -> "Caminhada"
-            "cycling" -> "Ciclismo"
-            else -> "Corrida"
+            "walking" -> tr("Caminhada")
+            "cycling" -> tr("Ciclismo")
+            else -> tr("Corrida")
         }
 
         val Factory = viewModelFactory {

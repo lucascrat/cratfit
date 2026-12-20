@@ -1,5 +1,6 @@
 package com.fitcrat.app.run
 
+import com.fitcrat.app.i18n.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -69,7 +70,7 @@ class RunTrackingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createChannel()
         ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, buildNotification("Gravando atividade…"),
+            this, NOTIFICATION_ID, buildNotification(tr("Gravando atividade…")),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
         )
         if (loop?.isActive == true) return START_NOT_STICKY // já gravando (ex.: retomou uma pausa)
@@ -90,7 +91,7 @@ class RunTrackingService : Service() {
             var wasAutoPaused = false
             // começo do treino guiado: diz a primeira etapa
             guide.state.value?.takeIf { it.runId == tracker.state.value.id && it.index == 0 && tracker.state.value.elapsedSec < 3 }
-                ?.let { speak("Treino de hoje: ${it.session.type.label}. " + com.fitcrat.app.run.coach.CoachText.say(it.session.steps.first())) }
+                ?.let { speak(tr("Treino de hoje: {0}. ", it.session.type.label) + com.fitcrat.app.run.coach.CoachText.say(it.session.steps.first())) }
             while (isActive) {
                 delay(1000)
                 tracker.tick()
@@ -104,7 +105,7 @@ class RunTrackingService : Service() {
                 if (s.phase == RunPhase.Running) guide.onTick(s).forEach(::speak)
                 if (s.autoPaused != wasAutoPaused) {
                     wasAutoPaused = s.autoPaused
-                    speak(if (s.autoPaused) "Pausa automática" else "Retomando")
+                    speak(if (s.autoPaused) tr("Pausa automática") else tr("Retomando"))
                 }
                 if (++n % 5 == 0) updateNotification(s)
             }
@@ -129,7 +130,7 @@ class RunTrackingService : Service() {
 
     private fun updateNotification(s: RunState) {
         val text = "%.2f km • %s".format(s.distanceM / 1000.0, RunMath.formatDuration(s.elapsedSec)) +
-            when { s.phase == RunPhase.Paused -> " (pausado)"; s.autoPaused -> " (pausa automática)"; else -> "" }
+            when { s.phase == RunPhase.Paused -> tr(" (pausado)"); s.autoPaused -> tr(" (pausa automática)"); else -> "" }
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(text))
     }
 
@@ -152,7 +153,7 @@ class RunTrackingService : Service() {
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Atividade em andamento", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, tr("Atividade em andamento"), NotificationManager.IMPORTANCE_LOW)
         )
     }
 

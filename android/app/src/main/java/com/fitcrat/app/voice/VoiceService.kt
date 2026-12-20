@@ -1,5 +1,6 @@
 package com.fitcrat.app.voice
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -7,10 +8,9 @@ import android.speech.tts.Voice
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.Locale
 
 /**
- * Voz do app (mascote e avisos): usa a voz mais natural em português do Brasil instalada no aparelho,
+ * Voz do app (mascote e avisos): usa a voz mais natural do idioma do app instalada no aparelho,
  * ou a escolhida pelo usuário. As vozes "online" do Google são as mais realistas.
  */
 class VoiceService(context: Context) {
@@ -49,6 +49,15 @@ class VoiceService(context: Context) {
     /** Prepara a lista de vozes (ex.: ao abrir as configurações). */
     fun warmUp() = ensure()
 
+    /** O idioma do app mudou: troca a voz e a lista de vozes. */
+    fun languageChanged() {
+        val t = tts ?: return
+        if (!ready) return
+        t.stop()
+        configure(t, app)
+        _options.value = optionsOf(t)
+    }
+
     fun speak(text: String) {
         ensure()
         if (ready) speakNow(text) else pending = text
@@ -64,7 +73,7 @@ class VoiceService(context: Context) {
         prefs.edit().putString(KEY_NAME, name).apply()
         _selected.value = name
         tts?.let { configure(it, app) }
-        speak("Oi! Eu sou o Crati, seu parceiro no FitCrat. Assim fica a minha voz.")
+        speak(tr("Oi! Eu sou o Crati, seu parceiro no FitCrat. Assim fica a minha voz."))
     }
 
     fun setRate(rate: Float) {
@@ -103,11 +112,11 @@ class VoiceService(context: Context) {
 
         /**
          * Aplica a voz escolhida (ou a mais natural) a qualquer TextToSpeech do app,
-         * inclusive o do serviço de corrida. Devolve false se não houver português.
+         * inclusive o do serviço de corrida. Devolve false se o aparelho não tiver voz no idioma do app.
          */
         fun configure(tts: TextToSpeech, context: Context): Boolean {
             val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
-            val ok = tts.setLanguage(Locale("pt", "BR")) >= TextToSpeech.LANG_AVAILABLE
+            val ok = tts.setLanguage(com.fitcrat.app.i18n.I18n.locale) >= TextToSpeech.LANG_AVAILABLE
             val voices = runCatching { tts.voices.orEmpty().toList() }.getOrDefault(emptyList())
             VoiceChoice.pick(voices.map(::info), prefs.getString(KEY_NAME, null))?.let { best ->
                 voices.firstOrNull { it.name == best.name }?.let { runCatching { tts.voice = it } }

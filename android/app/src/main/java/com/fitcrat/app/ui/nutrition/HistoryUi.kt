@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.nutrition
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,20 +57,20 @@ private val Deficit = Color(0xFF22C55E)
 private val Surplus = Color(0xFFFF9F43)
 
 private fun trendTitle(t: WeightTrend) = when (t) {
-    WeightTrend.Losing -> "Você está emagrecendo"
-    WeightTrend.Gaining -> "Você está engordando"
-    WeightTrend.Stable -> "Seu peso está estável"
-    WeightTrend.NotEnoughData -> "Ainda sem tendência"
+    WeightTrend.Losing -> tr("Você está emagrecendo")
+    WeightTrend.Gaining -> tr("Você está engordando")
+    WeightTrend.Stable -> tr("Seu peso está estável")
+    WeightTrend.NotEnoughData -> tr("Ainda sem tendência")
 }
 
 private fun trendDetail(s: TrendSummary, profileOk: Boolean): String = when {
-    !profileOk -> "Complete peso, altura, nascimento e sexo no seu perfil para calcular."
+    !profileOk -> tr("Complete peso, altura, nascimento e sexo no seu perfil para calcular.")
     s.trend == WeightTrend.NotEnoughData ->
-        "Registre a comida de pelo menos ${HistoryMath.MIN_DAYS} dias completos (${s.countedDays} até agora)."
+        tr("Registre a comida de pelo menos {0} dias completos ({1} até agora).", HistoryMath.MIN_DAYS, s.countedDays)
     else -> {
-        val kg = String.format(Locale("pt", "BR"), "%.2f", abs(s.kgPerWeek))
+        val kg = String.format(com.fitcrat.app.i18n.I18n.locale, "%.2f", abs(s.kgPerWeek))
         val sign = if (s.avgBalance < 0) "−" else "+"
-        "Média de $sign${abs(s.avgBalance)} kcal por dia, cerca de $sign$kg kg por semana (${s.countedDays} dias)."
+        tr("Média de {0}{1} kcal por dia, cerca de {2}{3} kg por semana ({4} dias).", sign, abs(s.avgBalance), sign, kg, s.countedDays)
     }
 }
 
@@ -88,7 +89,7 @@ fun TrendCard(trend: TrendSummary, profileOk: Boolean, onOpen: () -> Unit) {
                 },
             )
             Text(trendDetail(trend, profileOk), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onOpen) { Text("Ver histórico dia a dia") }
+            TextButton(onClick = onOpen) { Text(tr("Ver histórico dia a dia")) }
         }
     }
 }
@@ -99,10 +100,10 @@ fun ExerciseCard(kcal: Int, onAdd: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Exercício", fontWeight = FontWeight.Bold)
-                Text("$kcal kcal gastas", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Exercício"), fontWeight = FontWeight.Bold)
+                Text(tr("{0} kcal gastas", kcal), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = onAdd) { Text("Adicionar") }
+            OutlinedButton(onClick = onAdd) { Text(tr("Adicionar")) }
         }
     }
 }
@@ -124,8 +125,8 @@ fun HistoryDialog(
             ) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Histórico (30 dias)", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Fechar") }
+                        Text(tr("Histórico (30 dias)"), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, tr("Fechar")) }
                     }
                 }
                 item {
@@ -134,10 +135,10 @@ fun HistoryDialog(
                         Text(trendDetail(trend, profileOk), style = MaterialTheme.typography.bodySmall)
                         BalanceChart(days)
                         Text(
-                            "Verde: gastou mais do que comeu. Laranja: comeu mais do que gastou. É uma estimativa; a balança é quem confirma.",
+                            tr("Verde: gastou mais do que comeu. Laranja: comeu mais do que gastou. É uma estimativa; a balança é quem confirma."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text("Toque em um dia para ver ou incluir o que esqueceu.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Toque em um dia para ver ou incluir o que esqueceu."), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 items(days, key = { it.date.toString() }) { day -> DayRow(day) { onPick(day.date) } }
@@ -170,17 +171,17 @@ private fun BalanceChart(days: List<DayBalance>) {
 private fun DayRow(day: DayBalance, onClick: () -> Unit) {
     val today = LocalDate.now()
     val label = when (day.date) {
-        today -> "Hoje (em andamento)"
-        today.minusDays(1) -> "Ontem"
-        else -> day.date.format(DateTimeFormatter.ofPattern("EEE, dd/MM", Locale("pt", "BR"))).replaceFirstChar { it.uppercase() }
+        today -> tr("Hoje (em andamento)")
+        today.minusDays(1) -> tr("Ontem")
+        else -> day.date.format(DateTimeFormatter.ofPattern(tr("EEE, dd/MM"), com.fitcrat.app.i18n.I18n.locale)).replaceFirstChar { it.uppercase() }
     }
     Card(Modifier.clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(label, fontWeight = FontWeight.Bold)
                 Text(
-                    if (day.eaten == 0 && day.exercise == 0) "Nada registrado"
-                    else "Comeu ${day.eaten} kcal • Exercício ${day.exercise} kcal",
+                    if (day.eaten == 0 && day.exercise == 0) tr("Nada registrado")
+                    else tr("Comeu {0} kcal • Exercício {1} kcal", day.eaten, day.exercise),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -189,18 +190,18 @@ private fun DayRow(day: DayBalance, onClick: () -> Unit) {
                 day.counts && balance != null ->
                     Text(if (balance > 0) "+$balance" else "$balance", fontWeight = FontWeight.Bold, color = balanceColor(balance))
                 day.eaten > 0 && day.date != today ->
-                    Text("incompleto", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("incompleto"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
-private val EXERCISES = listOf(
+private val EXERCISES get() = listOf(
     // tipo da API, nome, MET
-    Triple("gym", "Academia", 5.0),
-    Triple("running", "Corrida", 9.0),
-    Triple("walking", "Caminhada", 3.5),
-    Triple("cycling", "Pedal", 7.0),
+    Triple("gym", tr("Academia"), 5.0),
+    Triple("running", tr("Corrida"), 9.0),
+    Triple("walking", tr("Caminhada"), 3.5),
+    Triple("cycling", tr("Pedal"), 7.0),
 )
 
 @Composable
@@ -215,7 +216,7 @@ fun AddExerciseDialog(weightKg: Double, onAdd: (type: String, label: String, min
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Adicionar exercício") },
+        title = { Text(tr("Adicionar exercício")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 EXERCISES.chunked(2).forEach { pair ->
@@ -223,14 +224,14 @@ fun AddExerciseDialog(weightKg: Double, onAdd: (type: String, label: String, min
                         pair.forEach { e -> FilterChip(selected = selected == e, onClick = { selected = e }, label = { Text(e.second) }) }
                     }
                 }
-                OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(4) }, label = { Text("Minutos") }, singleLine = true, keyboardOptions = numeric)
+                OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(4) }, label = { Text(tr("Minutos")) }, singleLine = true, keyboardOptions = numeric)
                 OutlinedTextField(
                     custom, { custom = it.filter(Char::isDigit).take(5) },
-                    label = { Text("Calorias (opcional)") }, placeholder = { Text("$estimate estimadas") }, singleLine = true, keyboardOptions = numeric,
+                    label = { Text(tr("Calorias (opcional)")) }, placeholder = { Text(tr("{0} estimadas", estimate)) }, singleLine = true, keyboardOptions = numeric,
                 )
             }
         },
-        confirmButton = { TextButton(enabled = mins != null, onClick = { onAdd(selected.first, selected.second, mins ?: 0, kcal) }) { Text("Adicionar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { TextButton(enabled = mins != null, onClick = { onAdd(selected.first, selected.second, mins ?: 0, kcal) }) { Text(tr("Adicionar")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar")) } },
     )
 }

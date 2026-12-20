@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.social
 
+import com.fitcrat.app.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,7 +75,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.fitcrat.app.data.FeedItemDto
-import java.util.Locale
 
 /** Perfil de um atleta (ou o meu): foto, números, seguir e a grade de atividades postadas. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,8 +99,8 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
         when {
             ui.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             u == null -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(ui.error ?: "Perfil não encontrado", color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { vm.load() }) { Text("Tentar de novo") }
+                Text(ui.error ?: tr("Perfil não encontrado"), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { vm.load() }) { Text(tr("Tentar de novo")) }
             }
             else -> LazyVerticalGrid(
                 GridCells.Fixed(3), Modifier.fillMaxSize(),
@@ -113,7 +113,7 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
                         Box(Modifier.fillMaxWidth().height(150.dp)) {
                             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF0F2A1C), Color(0xFF16A34A)))))
                             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = Color.White) }
+                                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Voltar"), tint = Color.White) }
                                 Spacer(Modifier.weight(1f))
                                 if (!u.is_me) com.fitcrat.app.ui.safety.SafetyMenu("user", u.id, u.id, u.name, tint = Color.White, blocked = u.is_blocked)
                             }
@@ -131,36 +131,36 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (ui.uploading) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                                        else Icon(Icons.Filled.CameraAlt, "Trocar foto", tint = Color.White, modifier = Modifier.size(18.dp))
+                                        else Icon(Icons.Filled.CameraAlt, tr("Trocar foto"), tint = Color.White, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
                             Spacer(Modifier.weight(1f))
                             if (u.is_me) {
                                 Surface(onClick = { editing = true }, shape = RoundedCornerShape(12.dp), color = Color(0xFFF2F8F4)) {
-                                    Text("Editar perfil", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+                                    Text(tr("Editar perfil"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
                                 }
                             } else {
                                 FollowButton(u.is_following, vm::toggleFollow)
                             }
                         }
                         Column(Modifier.padding(horizontal = 16.dp).offset(y = (-36).dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(u.name ?: "Atleta", fontWeight = FontWeight.Black, fontSize = 24.sp)
+                            Text(u.name ?: tr("Atleta"), fontWeight = FontWeight.Black, fontSize = 24.sp)
                             u.bio?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                                ?: if (u.is_me) Text("Toque em Editar perfil para escrever sua bio.", color = MaterialTheme.colorScheme.onSurfaceVariant) else Unit
+                                ?: if (u.is_me) Text(tr("Toque em Editar perfil para escrever sua bio."), color = MaterialTheme.colorScheme.onSurfaceVariant) else Unit
                             Spacer(Modifier.height(10.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                                Count(u.posts, "atividades") {}
-                                Count(u.followers, if (u.followers == 1) "seguidor" else "seguidores") { vm.openPeople(true) }
-                                Count(u.followingN, "seguindo") { vm.openPeople(false) }
-                                Count(null, "km postados", (u.posts_km ?: 0.0).let { km -> if (km < 10) "%.1f".format(Locale("pt", "BR"), km) else "%.0f".format(Locale.US, km) }) {}
+                                Count(u.posts, tr("atividades")) {}
+                                Count(u.followers, if (u.followers == 1) tr("seguidor") else tr("seguidores")) { vm.openPeople(true) }
+                                Count(u.followingN, tr("seguindo")) { vm.openPeople(false) }
+                                Count(null, tr("km postados"), (u.posts_km ?: 0.0).let { km -> if (km < 10) "%.1f".format(com.fitcrat.app.i18n.I18n.locale, km) else "%.0f".format(com.fitcrat.app.i18n.I18n.locale, km) }) {}
                             }
                         }
                     }
                 }
                 if (ui.posts.isEmpty()) item(span = { GridItemSpan(3) }) {
                     Text(
-                        if (u.is_me) "Você ainda não postou atividades. Ao terminar uma corrida, toque em Postar no feed." else "Nenhuma atividade postada ainda.",
+                        if (u.is_me) tr("Você ainda não postou atividades. Ao terminar uma corrida, toque em Postar no feed.") else tr("Nenhuma atividade postada ainda."),
                         Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -177,8 +177,8 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
                 Surface(Modifier.fillMaxSize(), color = Color.White) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { openPost = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
-                            Text("Publicação", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            IconButton(onClick = { openPost = null }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Voltar")) }
+                            Text(tr("Publicação"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         }
                         PostCard(
                             p, isMine = p.user_id == vm.myId,
@@ -201,7 +201,7 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
             Text(pl.title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
             when {
                 pl.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
-                pl.items.isEmpty() -> Text("Ninguém por aqui ainda.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pl.items.isEmpty() -> Text(tr("Ninguém por aqui ainda."), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> LazyColumn(Modifier.fillMaxWidth().height(420.dp)) {
                     items(pl.items, key = { it.id }) { p ->
                         PersonRow(p, p.id == vm.myId, onOpen = { vm.closePeople(); if (p.id != userId) onOpenUser(p.id) }, onFollow = { vm.followFromList(p.id) })
@@ -218,19 +218,19 @@ fun UserProfileScreen(userId: String, onBack: () -> Unit, onOpenUser: (String) -
         var bio by rememberSaveable { mutableStateOf(ui.user?.bio.orEmpty()) }
         AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text("Editar perfil") },
+            title = { Text(tr("Editar perfil")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Avatar(ui.user?.avatar_url, ui.user?.name, 64.dp)
                         Spacer(Modifier.width(12.dp))
-                        TextButton(onClick = ::pickPhoto) { Text(if (ui.uploading) "Enviando foto…" else "Trocar foto de perfil") }
+                        TextButton(onClick = ::pickPhoto) { Text(if (ui.uploading) tr("Enviando foto…") else tr("Trocar foto de perfil")) }
                     }
-                    OutlinedTextField(bio, { bio = it.take(160) }, label = { Text("Bio (até 160 letras)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(bio, { bio = it.take(160) }, label = { Text(tr("Bio (até 160 letras)")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.saveBio(bio); editing = false }) { Text("Salvar", fontWeight = FontWeight.Bold) } },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancelar") } },
+            confirmButton = { TextButton(onClick = { vm.saveBio(bio); editing = false }) { Text(tr("Salvar"), fontWeight = FontWeight.Bold) } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Cancelar")) } },
         )
     }
 }
@@ -260,9 +260,9 @@ private fun GridTile(p: FeedItemDto, onClick: () -> Unit) {
         // canto de cima: vídeo, várias fotos e recorde (como no Instagram)
         val count = (if (p.map_image_url.isNullOrBlank()) 0 else 1) + p.photo_urls.size
         Row(Modifier.align(Alignment.TopEnd).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (p.achievements.any { it.rank == 1 }) TileIcon(Icons.Filled.EmojiEvents, "Recorde", Color(0xFFF2B705))
-            if (count > 1) TileIcon(Icons.Filled.Collections, "Várias fotos")
-            if (!p.video_url.isNullOrBlank()) TileIcon(Icons.Filled.PlayArrow, "Vídeo")
+            if (p.achievements.any { it.rank == 1 }) TileIcon(Icons.Filled.EmojiEvents, tr("Recorde"), Color(0xFFF2B705))
+            if (count > 1) TileIcon(Icons.Filled.Collections, tr("Várias fotos"))
+            if (!p.video_url.isNullOrBlank()) TileIcon(Icons.Filled.PlayArrow, tr("Vídeo"))
         }
         if (p.likes > 0) Row(
             Modifier.align(Alignment.BottomStart).padding(6.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = 0.45f)).padding(horizontal = 6.dp, vertical = 2.dp),

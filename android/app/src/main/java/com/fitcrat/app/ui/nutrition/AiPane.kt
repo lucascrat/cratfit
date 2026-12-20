@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.nutrition
 
+import com.fitcrat.app.i18n.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -99,7 +100,7 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
         camera.launch(uri)
     }
     // plano grátis: cada análise custa 1 moeda; sem moedas, vídeo premiado antes de abrir a câmera
-    fun takePhoto() = mon.requireCoin("a foto do prato") { openCamera() }
+    fun takePhoto() = mon.requireCoin(tr("a foto do prato")) { openCamera() }
 
     // vindo do botão "Fotografar prato" da Home: abre a câmera direto
     LaunchedEffect(autoCamera) {
@@ -128,9 +129,9 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
             Spacer(Modifier.width(8.dp))
             SpeechBubble(
                 when {
-                    ai.error != null -> "Ops! ${ai.error}"
-                    result != null -> "Não achei alimentos nessa foto. Tenta mais de perto e com boa luz?"
-                    else -> "Tira uma foto do seu prato que eu reconheço os alimentos e calculo tudo pra você!"
+                    ai.error != null -> tr("Ops! {0}", ai.error)
+                    result != null -> tr("Não achei alimentos nessa foto. Tenta mais de perto e com boa luz?")
+                    else -> tr("Tira uma foto do seu prato que eu reconheço os alimentos e calculo tudo pra você!")
                 },
                 Modifier.weight(1f),
             )
@@ -147,35 +148,35 @@ fun AiPane(vm: NutritionViewModel, meal: String, saving: Boolean, onDone: () -> 
                 SnapCameraButton(size = 56.dp)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Fotografar prato", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
-                    Text("Calorias e macros em segundos", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+                    Text(tr("Fotografar prato"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text(tr("Calorias e macros em segundos"), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
                 }
             }
         }
         OutlinedButton(
-            onClick = { mon.requireCoin("a foto do prato") { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+            onClick = { mon.requireCoin(tr("a foto do prato")) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
             Icon(Icons.Filled.PhotoLibrary, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Escolher foto da galeria")
+            Text(tr("Escolher foto da galeria"))
         }
 
-        Text("ou descreva o que comeu", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text(tr("ou descreva o que comeu"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
         OutlinedTextField(
             value = description,
             onValueChange = { description = it.take(500) },
-            label = { Text("Ex.: 2 ovos mexidos e pão com manteiga") },
+            label = { Text(tr("Ex.: 2 ovos mexidos e pão com manteiga")) },
             minLines = 2,
             modifier = Modifier.fillMaxWidth(),
         )
         TextButton(
-            onClick = { mon.requireCoin("a análise da refeição") { vm.analyzeText(description) } },
+            onClick = { mon.requireCoin(tr("a análise da refeição")) { vm.analyzeText(description) } },
             enabled = description.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Analisar descrição", fontWeight = FontWeight.Bold) }
+        ) { Text(tr("Analisar descrição"), fontWeight = FontWeight.Bold) }
         Text(
-            "A IA faz uma estimativa. Confira as porções antes de adicionar.",
+            tr("A IA faz uma estimativa. Confira as porções antes de adicionar."),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -196,7 +197,7 @@ private fun SpeechBubble(text: String, modifier: Modifier = Modifier) {
 private fun Scanning(photo: Uri?) {
     val t = rememberInfiniteTransition(label = "scan")
     val y by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Reverse), label = "y")
-    val steps = listOf("Identificando os alimentos…", "Estimando as porções…", "Calculando calorias e macros…")
+    val steps = listOf(tr("Identificando os alimentos…"), tr("Estimando as porções…"), tr("Calculando calorias e macros…"))
     var step by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(1800); step = (step + 1) % steps.size } }
 
@@ -250,7 +251,7 @@ private fun AnalysisResult(
             ) {
                 AiMascot(size = 76.dp, mood = MascotMood.Happy)
                 Spacer(Modifier.width(6.dp))
-                SpeechBubble("Encontrei ${items.size} ${if (items.size == 1) "alimento" else "alimentos"}: $kcal kcal no total. Desmarque o que não comeu.", Modifier.weight(1f))
+                SpeechBubble(tr("Encontrei {0} {1}: {2} kcal no total. Desmarque o que não comeu.", items.size, if (items.size == 1) tr("alimento") else tr("alimentos"), kcal), Modifier.weight(1f))
             }
         }
         LazyColumn(Modifier.weight(1f, fill = false)) {
@@ -260,7 +261,7 @@ private fun AnalysisResult(
                     Column(Modifier.weight(1f)) {
                         Text(it.name)
                         Text(
-                            "${it.portion} • P ${"%.1f".format(it.protein)}g • C ${"%.1f".format(it.carbs)}g • G ${"%.1f".format(it.fats)}g",
+                            tr("{0} • P {1}g • C {2}g • G {3}g", it.portion, "%.1f".format(it.protein), "%.1f".format(it.carbs), "%.1f".format(it.fats)),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -277,8 +278,8 @@ private fun AnalysisResult(
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("Adicionar $kcal kcal em $meal", fontWeight = FontWeight.Bold)
+            else Text(tr("Adicionar {0} kcal em {1}", kcal, tr(meal)), fontWeight = FontWeight.Bold)
         }
-        TextButton(onClick = vm::clearAi, modifier = Modifier.fillMaxWidth()) { Text("Refazer análise") }
+        TextButton(onClick = vm::clearAi, modifier = Modifier.fillMaxWidth()) { Text(tr("Refazer análise")) }
     }
 }

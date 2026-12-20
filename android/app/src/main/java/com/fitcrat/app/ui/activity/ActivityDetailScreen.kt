@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.activity
 
+import com.fitcrat.app.i18n.tr
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -96,7 +97,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
 
-private val PtBr = Locale("pt", "BR")
+private val PtBr: Locale get() = com.fitcrat.app.i18n.I18n.locale
 private val Gold = Color(0xFFF2B705)
 private val Silver = Color(0xFFB8C0C7)
 private val Bronze = Color(0xFFCD7F4A)
@@ -105,7 +106,7 @@ private val ElevColor = Color(0xFF8B6F47)
 
 private fun whenText(iso: String?): String = runCatching {
     val d = OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault())
-    d.format(DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy 'às' HH:mm", PtBr))
+    d.format(DateTimeFormatter.ofPattern(tr("d 'de' MMMM 'de' yyyy 'às' HH:mm"), PtBr))
 }.getOrDefault("")
 
 @Composable
@@ -130,9 +131,9 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
         when {
             ui.loading && a == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             a == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(ui.error ?: "Atividade não encontrada", color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = vm::load) { Text("Tentar de novo") }
-                TextButton(onClick = onBack) { Text("Voltar") }
+                Text(ui.error ?: tr("Atividade não encontrada"), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = vm::load) { Text(tr("Tentar de novo")) }
+                TextButton(onClick = onBack) { Text(tr("Voltar")) }
             }
             else -> LazyColumn(
                 Modifier.fillMaxSize().statusBarsPadding(),
@@ -156,7 +157,7 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
                 }
                 if (a.achievements.isNotEmpty()) item { AchievementsCard(a.achievements) }
                 if (a.is_mine || !a.ai_analysis.isNullOrBlank()) item {
-                    CratiCard(a.ai_analysis, a.is_mine, ui.analyzing, ui.analysisError, onAnalyze = { mon.requireCoin("a análise do Crati") { vm.analyze() } }, onRefresh = { mon.requireCoin("a análise do Crati") { vm.analyze(refresh = true) } })
+                    CratiCard(a.ai_analysis, a.is_mine, ui.analyzing, ui.analysisError, onAnalyze = { mon.requireCoin(tr("a análise do Crati")) { vm.analyze() } }, onRefresh = { mon.requireCoin(tr("a análise do Crati")) { vm.analyze(refresh = true) } })
                 }
                 if (a.is_mine || !a.map_image_url.isNullOrBlank() || !a.video_url.isNullOrBlank() || a.photo_urls.isNotEmpty()) item {
                     MediaCard(a, ui.uploadingPhotos, onAdd = vm::addPhotos, onRemove = vm::removePhoto)
@@ -176,7 +177,7 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
                 Surface(
                     onClick = { fullMap = false }, shape = CircleShape, color = Color.White, shadowElevation = 4.dp,
                     modifier = Modifier.statusBarsPadding().padding(16.dp).size(44.dp),
-                ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, "Fechar mapa") } }
+                ) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, tr("Fechar mapa")) } }
                 com.fitcrat.app.ui.run.MapStyleButton(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp))
             }
         }
@@ -188,7 +189,7 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
     shareImage?.let { com.fitcrat.app.ui.components.ImageShareSheet(it, vm::closeShareImage, vm::showMessage) }
     if (studio) ui.act?.let { a ->
         com.fitcrat.app.ui.components.VideoStudioDialog(
-            a.route, a.title ?: "Minha atividade", onClose = { studio = false },
+            a.route, a.title ?: tr("Minha atividade"), onClose = { studio = false },
             onCreate = { options, shot -> studio = false; vm.makeVideo(context, shot, options) },
         )
     }
@@ -197,8 +198,8 @@ fun ActivityDetailScreen(id: String, onBack: () -> Unit, onOpenUser: (String) ->
 @Composable
 private fun TopBar(onBack: () -> Unit) {
     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
-        Text("Atividade", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Voltar")) }
+        Text(tr("Atividade"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -209,10 +210,10 @@ private fun Header(a: ActivityDetailDto, onOpenUser: (String) -> Unit) {
             Avatar(a.user_avatar_url, a.user_name, 44.dp, ring = true)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(a.user_name ?: "Atleta", fontWeight = FontWeight.Bold)
+                Text(a.user_name ?: tr("Atleta"), fontWeight = FontWeight.Bold)
                 Text("${SocialMath.typeLabel(a.type)} • ${whenText(a.created_at)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!a.is_public) Icon(Icons.Filled.Lock, "Só você vê", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            if (!a.is_public) Icon(Icons.Filled.Lock, tr("Só você vê"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.height(10.dp))
         Text(a.title ?: SocialMath.typeLabel(a.type), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -230,7 +231,7 @@ private fun MapCard(a: ActivityDetailDto, capture: com.fitcrat.app.ui.run.MapCap
         // por cima do mapa: deixa a lista rolar e abre o mapa grande ao tocar
         Box(Modifier.fillMaxSize().clickable(onClick = onExpand))
         Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.92f), shadowElevation = 2.dp, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(38.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Fullscreen, "Ampliar mapa") }
+            Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Fullscreen, tr("Ampliar mapa")) }
         }
         com.fitcrat.app.ui.run.MapStyleButton(Modifier.align(Alignment.TopStart).padding(10.dp))
     }
@@ -256,12 +257,12 @@ private fun StatsGrid(a: ActivityDetailDto) {
         ?: RunMath.formatPace(RunMath.averagePace(a.duration_seconds.toLong(), a.distanceM))
     val kmh = if (a.duration_seconds > 0) a.distanceM / a.duration_seconds * 3.6 else 0.0
     val cells = buildList {
-        add("Distância" to "%.2f km".format(PtBr, a.distanceM / 1000))
-        add("Tempo" to RunMath.formatDuration(a.duration_seconds.toLong()))
-        add(if (cycling) "Velocidade" to "${RunMath.formatSpeedKmh(kmh)} km/h" else "Ritmo" to "$avgPace /km")
-        add("Elevação" to "%.0f m".format(a.elevationM))
-        a.calories?.takeIf { it > 0 }?.let { add("Calorias" to "$it kcal") }
-        a.effort_level?.let { add("Esforço" to "$it/10") }
+        add(tr("Distância") to "%.2f km".format(PtBr, a.distanceM / 1000))
+        add(tr("Tempo") to RunMath.formatDuration(a.duration_seconds.toLong()))
+        add(if (cycling) tr("Velocidade") to "${RunMath.formatSpeedKmh(kmh)} km/h" else tr("Ritmo") to "$avgPace /km")
+        add(tr("Elevação") to "%.0f m".format(a.elevationM))
+        a.calories?.takeIf { it > 0 }?.let { add(tr("Calorias") to "$it kcal") }
+        a.effort_level?.let { add(tr("Esforço") to "$it/10") }
     }
     SectionCard {
         cells.chunked(3).forEachIndexed { i, row ->
@@ -283,14 +284,14 @@ private fun StatsGrid(a: ActivityDetailDto) {
 private fun SocialBar(a: ActivityDetailDto, onLike: () -> Unit, onComments: () -> Unit) {
     Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onLike) {
-            Icon(if (a.liked_by_me) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (a.liked_by_me) "Descurtir" else "Curtir",
+            Icon(if (a.liked_by_me) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (a.liked_by_me) tr("Descurtir") else tr("Curtir"),
                 tint = if (a.liked_by_me) Like else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
         }
-        Text(if (a.likes_count == 1) "1 curtida" else "${a.likes_count} curtidas", fontWeight = FontWeight.SemiBold)
+        Text(if (a.likes_count == 1) tr("1 curtida") else tr("{0} curtidas", a.likes_count), fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.width(12.dp))
-        IconButton(onClick = onComments) { Icon(Icons.Filled.ChatBubbleOutline, "Comentários", Modifier.size(26.dp)) }
+        IconButton(onClick = onComments) { Icon(Icons.Filled.ChatBubbleOutline, tr("Comentários"), Modifier.size(26.dp)) }
         Text(
-            if (a.comments_count == 1) "1 comentário" else "${a.comments_count} comentários",
+            if (a.comments_count == 1) tr("1 comentário") else tr("{0} comentários", a.comments_count),
             fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onComments),
         )
     }
@@ -311,30 +312,30 @@ private fun ShareActions(
             if (!a.is_public) {
                 Button(onClick = onPost, enabled = !posting, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(16.dp)) {
                     if (posting) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-                    else { Icon(Icons.Filled.Public, null); Spacer(Modifier.width(8.dp)); Text("Postar no feed", fontWeight = FontWeight.Bold) }
+                    else { Icon(Icons.Filled.Public, null); Spacer(Modifier.width(8.dp)); Text(tr("Postar no feed"), fontWeight = FontWeight.Bold) }
                 }
             } else {
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Postada no feed", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        TextButton(onClick = onOpenFeed) { Text("Ver no feed", fontWeight = FontWeight.Bold) }
-                        TextButton(onClick = onUnpublish) { Text("Tirar", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        Text(tr("Postada no feed"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onOpenFeed) { Text(tr("Ver no feed"), fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = onUnpublish) { Text(tr("Tirar"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
                 // post antigo sem imagem: oferece pôr a imagem do mapa
                 if (a.map_image_url.isNullOrBlank() && a.route.size >= 2) {
                     TextButton(onClick = onPost, enabled = !posting) {
                         if (posting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        else Text("Pôr a imagem do mapa no post do feed")
+                        else Text(tr("Pôr a imagem do mapa no post do feed"))
                     }
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionChip("Compartilhar", Icons.Filled.Share, Modifier.weight(1f), onClick = onImage)
-            if (a.route.size >= 2) ActionChip(if (making) "Gerando…" else "Vídeo", Icons.Filled.Movie, Modifier.weight(1f), enabled = !making, onClick = onVideo)
+            ActionChip(tr("Compartilhar"), Icons.Filled.Share, Modifier.weight(1f), onClick = onImage)
+            if (a.route.size >= 2) ActionChip(if (making) tr("Gerando…") else tr("Vídeo"), Icons.Filled.Movie, Modifier.weight(1f), enabled = !making, onClick = onVideo)
         }
     }
 }
@@ -359,7 +360,7 @@ private fun AchievementsCard(list: List<AchievementDto>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.EmojiEvents, null, tint = Gold)
             Spacer(Modifier.width(8.dp))
-            Title(if (list.size == 1) "1 conquista" else "${list.size} conquistas")
+            Title(if (list.size == 1) tr("1 conquista") else tr("{0} conquistas", list.size))
         }
         list.forEach { ach ->
             val effort = Effort.byKey(ach.effort) ?: return@forEach
@@ -371,7 +372,7 @@ private fun AchievementsCard(list: List<AchievementDto>) {
                 ) { Text(ActivityMath.rankLabel(ach.rank), color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp) }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    if (ach.rank == 1) "Recorde pessoal em ${effort.label}" else "${ach.rank}º melhor tempo em ${effort.label}",
+                    if (ach.rank == 1) tr("Recorde pessoal em {0}", effort.label) else tr("{0}º melhor tempo em {1}", ach.rank, effort.label),
                     Modifier.weight(1f), fontWeight = FontWeight.SemiBold,
                 )
                 Text(RunMath.formatDuration(ach.sec.toLong()), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -392,11 +393,11 @@ private fun CratiCard(text: String?, mine: Boolean, loading: Boolean, error: Str
                     AiMascot(size = 52.dp, mood = if (loading) MascotMood.Thinking else if (text != null) MascotMood.Happy else MascotMood.Waving)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Análise do Crati", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Text("Seu treinador com IA", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Análise do Crati"), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Seu treinador com IA"), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall)
                     }
                     if (mine && text != null && !loading) {
-                        IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, "Gerar de novo", tint = Color.White) }
+                        IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, tr("Gerar de novo"), tint = Color.White) }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -404,17 +405,17 @@ private fun CratiCard(text: String?, mine: Boolean, loading: Boolean, error: Str
                     loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("O Crati está analisando seu treino…", color = Color.White)
+                        Text(tr("O Crati está analisando seu treino…"), color = Color.White)
                     }
                     text != null -> Column {
                         Text(text, color = Color.White, style = MaterialTheme.typography.bodyMedium, lineHeight = 21.sp)
                         if (mine) com.fitcrat.app.ui.safety.ReportAiLink("activity_analysis", text)
                     }
                     else -> {
-                        Text("Peça ao Crati uma análise desta atividade: o que foi bom, o que observar e uma dica para o próximo treino.",
+                        Text(tr("Peça ao Crati uma análise desta atividade: o que foi bom, o que observar e uma dica para o próximo treino."),
                             color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(12.dp))
-                        Button(onClick = onAnalyze) { Text("Analisar com o Crati") }
+                        Button(onClick = onAnalyze) { Text(tr("Analisar com o Crati")) }
                     }
                 }
                 error?.let {
@@ -435,7 +436,7 @@ private fun MediaCard(a: ActivityDetailDto, uploading: Boolean, onAdd: (List<Uri
     }
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Title("Fotos e vídeo")
+            Title(tr("Fotos e vídeo"))
             Spacer(Modifier.weight(1f))
             if (uploading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
         }
@@ -446,7 +447,7 @@ private fun MediaCard(a: ActivityDetailDto, uploading: Boolean, onAdd: (List<Uri
         if (a.is_mine) {
             Spacer(Modifier.height(12.dp))
             Text(
-                if (a.photo_urls.isEmpty()) "Adicione fotos do treino: elas aparecem no carrossel do feed." else "Suas fotos (toque no X para tirar):",
+                if (a.photo_urls.isEmpty()) tr("Adicione fotos do treino: elas aparecem no carrossel do feed.") else tr("Suas fotos (toque no X para tirar):"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
@@ -466,13 +467,13 @@ private fun SplitsCard(splits: List<SplitRow>, cycling: Boolean) {
     val slowest = full.maxOf { it.paceSecPerKm }
     val hasElev = splits.any { it.elevDeltaM != null }
     SectionCard {
-        Title("Parciais")
+        Title(tr("Parciais"))
         Spacer(Modifier.height(10.dp))
         Row {
-            Text(if (cycling) "Trecho" else "Km", Modifier.width(72.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (cycling) "Veloc." else "Ritmo", Modifier.width(72.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (cycling) tr("Trecho") else tr("Km"), Modifier.width(72.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (cycling) tr("Veloc.") else tr("Ritmo"), Modifier.width(72.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            if (hasElev) Text("Elev", Modifier.width(52.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (hasElev) Text(tr("Elev"), Modifier.width(52.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         splits.forEach { s ->
             Spacer(Modifier.height(8.dp))
@@ -507,11 +508,11 @@ private fun ChartsCard(pace: List<SeriesPoint>, elevation: List<SeriesPoint>, cy
     val primary = MaterialTheme.colorScheme.primary
     SectionCard {
         if (pace.size >= 2) {
-            Title(if (cycling) "Velocidade" else "Ritmo")
+            Title(if (cycling) tr("Velocidade") else tr("Ritmo"))
             val values = if (cycling) pace.map { 3600.0 / it.value } else pace.map { it.value }
             val best = if (cycling) values.max() else values.min()
             Text(
-                if (cycling) "Máxima: ${RunMath.formatSpeedKmh(best)} km/h" else "Mais rápido: ${RunMath.formatPace(best.toInt())} /km",
+                if (cycling) tr("Máxima: {0} km/h", RunMath.formatSpeedKmh(best)) else tr("Mais rápido: {0} /km", RunMath.formatPace(best.toInt())),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
@@ -521,9 +522,9 @@ private fun ChartsCard(pace: List<SeriesPoint>, elevation: List<SeriesPoint>, cy
             Spacer(Modifier.height(16.dp))
         }
         if (elevation.size >= 2) {
-            Title("Elevação")
+            Title(tr("Elevação"))
             val lo = elevation.minOf { it.value }; val hi = elevation.maxOf { it.value }
-            Text("De %.0f a %.0f m".format(lo, hi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("De %.0f a %.0f m").format(lo, hi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
             LineChart(elevation.map { it.km }, elevation.map { it.value }, ElevColor, invert = false, fill = true, minSpan = 20.0)
         }
@@ -566,7 +567,7 @@ private fun NotesCard(notes: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Lock, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
-            Title("Suas anotações")
+            Title(tr("Suas anotações"))
         }
         Spacer(Modifier.height(6.dp))
         Text(notes)

@@ -1,34 +1,45 @@
 package com.fitcrat.app.run.coach
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
 /** Meta do plano. [longCapM]: maior longão do ciclo; [weeks]: duração do ciclo; [taper]: semanas de alívio antes da prova. */
-enum class Goal(val label: String, val detail: String, val raceM: Int, val weeks: Int, val taper: Int, val longCapM: Int) {
-    Fitness("Condicionamento", "Correr bem e criar o hábito", 5_000, 8, 1, 10_000),
-    K5("5 km", "Completar ou baixar o tempo", 5_000, 8, 1, 12_000),
-    K10("10 km", "Completar ou baixar o tempo", 10_000, 10, 1, 16_000),
-    Half("Meia maratona", "21,1 km", 21_098, 12, 2, 22_000),
-    Marathon("Maratona", "42,2 km", 42_195, 16, 2, 32_000),
+enum class Goal(private val labelPt: String, private val detailPt: String, val raceM: Int, val weeks: Int, val taper: Int, val longCapM: Int) {
+    Fitness(trKey("Condicionamento"), trKey("Correr bem e criar o hábito"), 5_000, 8, 1, 10_000),
+    K5("5 km", trKey("Completar ou baixar o tempo"), 5_000, 8, 1, 12_000),
+    K10("10 km", trKey("Completar ou baixar o tempo"), 10_000, 10, 1, 16_000),
+    Half(trKey("Meia maratona"), "21,1 km", 21_098, 12, 2, 22_000),
+    Marathon(trKey("Maratona"), "42,2 km", 42_195, 16, 2, 32_000);
+
+    val label get() = tr(labelPt)
+    val detail get() = tr(detailPt)
 }
 
-enum class Phase(val label: String, val detail: String) {
-    Adapt("Adaptação", "Corre e anda até conseguir correr direto"),
-    Base("Base", "Volume leve e primeiros estímulos"),
-    Build("Construção", "Intervalados e ritmo para ganhar fôlego"),
-    Specific("Específica", "Treinos com a cara da sua meta"),
-    Taper("Polimento", "Menos volume para chegar descansado"),
+enum class Phase(private val labelPt: String, private val detailPt: String) {
+    Adapt(trKey("Adaptação"), trKey("Corre e anda até conseguir correr direto")),
+    Base(trKey("Base"), trKey("Volume leve e primeiros estímulos")),
+    Build(trKey("Construção"), trKey("Intervalados e ritmo para ganhar fôlego")),
+    Specific(trKey("Específica"), trKey("Treinos com a cara da sua meta")),
+    Taper(trKey("Polimento"), trKey("Menos volume para chegar descansado"));
+
+    val label get() = tr(labelPt)
+    val detail get() = tr(detailPt)
 }
 
-enum class SessionType(val label: String, val quality: Boolean) {
-    Easy("Rodagem leve", false),
-    Long("Longão", false),
-    WalkRun("Corre e anda", false),
-    Fartlek("Fartlek", true),
-    Strides("Tiros", true),
-    Interval("Intervalado", true),
-    Tempo("Ritmo", true),
-    Test("Teste da meta", true),
+enum class SessionType(private val labelPt: String, val quality: Boolean) {
+    Easy(trKey("Rodagem leve"), false),
+    Long(trKey("Longão"), false),
+    WalkRun(trKey("Corre e anda"), false),
+    Fartlek(trKey("Fartlek"), true),
+    Strides(trKey("Tiros"), true),
+    Interval(trKey("Intervalado"), true),
+    Tempo(trKey("Ritmo##treino"), true),
+    Test(trKey("Teste da meta"), true);
+
+    val label get() = tr(labelPt)
 }
 
 enum class StepKind { Warmup, Easy, Work, Recover, Cooldown }
@@ -99,5 +110,5 @@ data class CoachPlan(
     val history: List<WeekResult> = emptyList(),
 )
 
-val LEVELS = listOf("Iniciante", "Básico", "Intermediário", "Avançado", "Performance")
+val LEVELS get() = listOf(tr("Iniciante"), tr("Básico"), tr("Intermediário"), tr("Avançado"), tr("Performance"))
 fun levelName(level: Int) = LEVELS[(level - 1).coerceIn(0, LEVELS.lastIndex)]

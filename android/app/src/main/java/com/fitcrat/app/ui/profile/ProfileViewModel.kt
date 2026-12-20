@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.profile
 
+import com.fitcrat.app.i18n.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -93,9 +94,9 @@ class ProfileViewModel(
         val h = NutritionMath.parseDecimal(f.height)
         val b = ProfileMath.parseBirth(f.birth)
         when {
-            !ProfileMath.validWeight(w) -> { _message.value = "Peso inválido (30 a 300 kg)"; return }
-            !ProfileMath.validHeight(h) -> { _message.value = "Altura inválida (em cm, ex.: 175)"; return }
-            b == null -> { _message.value = "Data de nascimento inválida (dd/mm/aaaa)"; return }
+            !ProfileMath.validWeight(w) -> { _message.value = tr("Peso inválido (30 a 300 kg)"); return }
+            !ProfileMath.validHeight(h) -> { _message.value = tr("Altura inválida (em cm, ex.: 175)"); return }
+            b == null -> { _message.value = tr("Data de nascimento inválida (dd/mm/aaaa)"); return }
         }
         if (_ui.value.saving) return
         viewModelScope.launch {
@@ -103,8 +104,8 @@ class ProfileViewModel(
             profiles.save(
                 ProfileRequest(f.level, ProfileMath.goalToApi(f.goal), w!!, h!!, b.toString(), if (f.male) "male" else "female", f.days),
             )
-                .onSuccess { _message.value = "Perfil salvo" }
-                .onFailure { _message.value = it.message ?: "Falha ao salvar" }
+                .onSuccess { _message.value = tr("Perfil salvo") }
+                .onFailure { _message.value = it.message ?: tr("Falha ao salvar") }
             _ui.update { it.copy(saving = false) }
         }
     }
@@ -114,8 +115,8 @@ class ProfileViewModel(
         val g = _ui.value.suggestion ?: return
         viewModelScope.launch {
             nutrition.saveGoals(GoalsRequest(g.calories, g.protein.toDouble(), g.carbs.toDouble(), g.fats.toDouble(), g.waterMl))
-                .onSuccess { _message.value = "Metas de nutrição atualizadas: ${g.calories} kcal/dia" }
-                .onFailure { _message.value = it.message ?: "Falha ao salvar metas" }
+                .onSuccess { _message.value = tr("Metas de nutrição atualizadas: {0} kcal/dia", g.calories) }
+                .onFailure { _message.value = it.message ?: tr("Falha ao salvar metas") }
         }
     }
 

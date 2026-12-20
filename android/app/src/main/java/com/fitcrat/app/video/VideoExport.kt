@@ -1,5 +1,6 @@
 package com.fitcrat.app.video
 
+import com.fitcrat.app.i18n.tr
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
@@ -23,7 +24,7 @@ object VideoExport {
     private fun sendIntent(context: Context, file: File) = Intent(Intent.ACTION_SEND).apply {
         type = "video/mp4"
         putExtra(Intent.EXTRA_STREAM, uri(context, file))
-        putExtra(Intent.EXTRA_TEXT, "Minha atividade no FitCrat 💪")
+        putExtra(Intent.EXTRA_TEXT, tr("Minha atividade no FitCrat 💪"))
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 
@@ -41,7 +42,7 @@ object VideoExport {
 
     /** Lista de apps do sistema (Instagram, Telegram, Drive...). */
     fun share(context: Context, file: File) {
-        context.startActivity(Intent.createChooser(sendIntent(context, file), "Compartilhar vídeo"))
+        context.startActivity(Intent.createChooser(sendIntent(context, file), tr("Compartilhar vídeo")))
     }
 
     /** Compartilha a imagem do post (JPEG) pela lista de apps do sistema. Chamar fora da main thread para gravar. */
@@ -54,10 +55,10 @@ object VideoExport {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/jpeg"
             putExtra(Intent.EXTRA_STREAM, uri(context, file))
-            putExtra(Intent.EXTRA_TEXT, "Minha atividade no FitCrat 💪")
+            putExtra(Intent.EXTRA_TEXT, tr("Minha atividade no FitCrat 💪"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Compartilhar atividade").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, tr("Compartilhar atividade")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** Grava a imagem do post no cache (para compartilhar). */
@@ -72,12 +73,12 @@ object VideoExport {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri(context, file))
-            putExtra(Intent.EXTRA_TEXT, "Minha atividade no FitCrat 💪")
+            putExtra(Intent.EXTRA_TEXT, tr("Minha atividade no FitCrat 💪"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return try {
             if (pkg != null) context.startActivity(send.setPackage(pkg))
-            else context.startActivity(Intent.createChooser(send, "Compartilhar").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            else context.startActivity(Intent.createChooser(send, tr("Compartilhar")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (_: ActivityNotFoundException) {
             false
@@ -101,10 +102,10 @@ object VideoExport {
                 }
                 val collection = if (image) MediaStore.Images.Media.EXTERNAL_CONTENT_URI else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
                 val item = resolver.insert(collection, values)
-                    ?: error("a galeria recusou o arquivo")
+                    ?: error(tr("a galeria recusou o arquivo"))
                 try {
                     resolver.openOutputStream(item)?.use { out -> file.inputStream().use { it.copyTo(out) } }
-                        ?: error("não foi possível gravar")
+                        ?: error(tr("não foi possível gravar"))
                     values.clear(); values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                     resolver.update(item, values, null, null)
                 } catch (e: Throwable) {

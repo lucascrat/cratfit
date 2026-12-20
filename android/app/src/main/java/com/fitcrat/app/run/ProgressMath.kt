@@ -145,7 +145,7 @@ object ProgressMath {
 
     /** "11,81 km" / "850 m". */
     fun formatKm(m: Double): String =
-        if (m < 1000 && m > 0) "${m.roundToInt()} m" else "%.2f km".format(java.util.Locale("pt", "BR"), m / 1000)
+        if (m < 1000 && m > 0) "${m.roundToInt()} m" else "%.2f km".format(com.fitcrat.app.i18n.I18n.locale, m / 1000)
 
     /** "1h 19min" / "42min". */
     fun formatHoursMin(sec: Long): String {

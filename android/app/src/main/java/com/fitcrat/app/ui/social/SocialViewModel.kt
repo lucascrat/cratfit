@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.social
 
+import com.fitcrat.app.i18n.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -120,7 +121,7 @@ class SocialViewModel(private val repo: SocialRepository, val myId: String?) : V
                     editItems { if (it.user_id == userId) it.copy(author_followed = r.following) else it }
                     _suggested.update { l -> l.map { if (it.id == userId) it.copy(is_following = r.following, followers_count = r.followers_count.toDouble()) else it } }
                     _search.update { s -> s.copy(items = s.items.map { if (it.id == userId) it.copy(is_following = r.following, followers_count = r.followers_count.toDouble()) else it }) }
-                    if (r.following) _message.value = "Seguindo! As atividades aparecem na aba Seguindo."
+                    if (r.following) _message.value = tr("Seguindo! As atividades aparecem na aba Seguindo.")
                     refresh(true)
                 }
                 .onFailure { e -> _message.value = e.message }
@@ -133,7 +134,7 @@ class SocialViewModel(private val repo: SocialRepository, val myId: String?) : V
             .onSuccess {
                 _forYou.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
                 _following.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
-                _message.value = "Atividade retirada do feed."
+                _message.value = tr("Atividade retirada do feed.")
             }
             .onFailure { e -> _message.value = e.message }
     }

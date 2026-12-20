@@ -1,5 +1,6 @@
 package com.fitcrat.app.monetization
 
+import com.fitcrat.app.i18n.tr
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -28,7 +29,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * Assinatura Premium pelo Google Play Billing. O preço (R$ 19,99/mês) vem do Play Console;
+ * Assinatura Premium pelo Google Play Billing. O preço (R$ 22,99/mês) vem do Play Console;
  * a compra só vale depois que o servidor confere o token no Google (e ele mesmo faz o acknowledge).
  */
 class BillingManager(context: Context, private val verify: suspend (String) -> Result<WalletDto>) : PurchasesUpdatedListener {
@@ -42,7 +43,7 @@ class BillingManager(context: Context, private val verify: suspend (String) -> R
     private val _product = MutableStateFlow<ProductDetails?>(null)
     val product: StateFlow<ProductDetails?> = _product.asStateFlow()
 
-    /** Preço formatado pelo Google ("R$ 19,99"), ou null se a loja não respondeu. */
+    /** Preço formatado pelo Google ("R$ 22,99"), ou null se a loja não respondeu. */
     private val _price = MutableStateFlow<String?>(null)
     val price: StateFlow<String?> = _price.asStateFlow()
 
@@ -106,7 +107,7 @@ class BillingManager(context: Context, private val verify: suspend (String) -> R
             _busy.value = true
             val n = syncOwned()
             _busy.value = false
-            if (n == 0) _message.value = "Nenhuma assinatura encontrada nesta conta do Google."
+            if (n == 0) _message.value = tr("Nenhuma assinatura encontrada nesta conta do Google.")
         }
     }
 
@@ -114,7 +115,7 @@ class BillingManager(context: Context, private val verify: suspend (String) -> R
         val details = _product.value
         val offer = details?.subscriptionOfferDetails?.firstOrNull()
         if (details == null || offer == null) {
-            _message.value = "A assinatura fica disponível quando o app estiver publicado na Play Store."
+            _message.value = tr("A assinatura fica disponível quando o app estiver publicado na Play Store.")
             scope.launch { start() }
             return
         }
@@ -128,7 +129,7 @@ class BillingManager(context: Context, private val verify: suspend (String) -> R
             .setObfuscatedAccountId(accountHash)
             .build()
         val r = client.launchBillingFlow(activity, params)
-        if (r.responseCode != BillingClient.BillingResponseCode.OK) _message.value = "Não foi possível abrir a compra (${r.responseCode})."
+        if (r.responseCode != BillingClient.BillingResponseCode.OK) _message.value = tr("Não foi possível abrir a compra ({0}).", r.responseCode)
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
@@ -136,18 +137,18 @@ class BillingManager(context: Context, private val verify: suspend (String) -> R
             BillingClient.BillingResponseCode.OK -> purchases.orEmpty().forEach { handle(it) }
             BillingClient.BillingResponseCode.USER_CANCELED -> Unit
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> restore()
-            else -> _message.value = "A compra não foi concluída (${result.responseCode})."
+            else -> _message.value = tr("A compra não foi concluída ({0}).", result.responseCode)
         }
     }
 
     private fun handle(p: Purchase) {
         when (p.purchaseState) {
-            Purchase.PurchaseState.PENDING -> _message.value = "Pagamento pendente. O Premium é liberado assim que o Google confirmar."
+            Purchase.PurchaseState.PENDING -> _message.value = tr("Pagamento pendente. O Premium é liberado assim que o Google confirmar.")
             Purchase.PurchaseState.PURCHASED -> scope.launch {
                 _busy.value = true
                 verify(p.purchaseToken)
-                    .onSuccess { _message.value = if (it.premium) "Premium ativado! Aproveite sem anúncios." else "Compra recebida, aguardando confirmação." }
-                    .onFailure { _message.value = it.message ?: "Não foi possível confirmar a assinatura." }
+                    .onSuccess { _message.value = if (it.premium) tr("Premium ativado! Aproveite sem anúncios.") else tr("Compra recebida, aguardando confirmação.") }
+                    .onFailure { _message.value = it.message ?: tr("Não foi possível confirmar a assinatura.") }
                 _busy.value = false
             }
             else -> Unit

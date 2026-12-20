@@ -21,7 +21,7 @@
 - Serviços em primeiro plano: tipo "localização", para gravar o percurso da corrida com a tela apagada. O Google pede um vídeo curto mostrando: iniciar a corrida, a notificação na barra e parar.
 
 ## Assinatura
-- [ ] Monetização > Assinaturas: criar o produto `fitcrat_premium`, plano básico mensal, R$ 19,99.
+- [ ] Monetização > Assinaturas: criar o produto `fitcrat_premium`, plano básico mensal, R$ 22,99.
 - [ ] Conta de serviço com acesso à API do Play em GOOGLE_PLAY_SERVICE_ACCOUNT no Coolify.
 
 ## AdMob

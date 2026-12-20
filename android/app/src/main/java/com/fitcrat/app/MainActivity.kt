@@ -16,6 +16,7 @@ import com.fitcrat.app.ui.theme.FitCratTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.fitcrat.app.i18n.I18n.load(this)
         // tema claro: ícones escuros nas barras do sistema, mesmo se o celular estiver no modo escuro
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),

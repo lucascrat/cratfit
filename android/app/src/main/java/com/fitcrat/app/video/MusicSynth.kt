@@ -1,5 +1,8 @@
 package com.fitcrat.app.video
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -11,11 +14,13 @@ import kotlin.math.tanh
 import kotlin.random.Random
 
 /** Estilos das trilhas do vídeo. */
-enum class MusicStyle(val label: String, val emoji: String) {
-    Energetic("Energético", "⚡"),
-    Upbeat("Animado", "😄"),
-    Chill("Relaxante", "🌿"),
-    Epic("Épico", "🏔️"),
+enum class MusicStyle(private val labelPt: String, val emoji: String) {
+    Energetic(trKey("Energético"), "⚡"),
+    Upbeat(trKey("Animado"), "😄"),
+    Chill(trKey("Relaxante"), "🌿"),
+    Epic(trKey("Épico"), "🏔️");
+
+    val label get() = tr(labelPt)
 }
 
 /**
@@ -38,15 +43,15 @@ data class MusicTrack(
 )
 
 object MusicLibrary {
-    val tracks = listOf(
-        MusicTrack("arrancada", "Arrancada", MusicStyle.Energetic, 128, 57, true, listOf(0, 5, 2, 6), 11, 0xFFFF6B00, 0xFFE11D48),
-        MusicTrack("sprint", "Sprint Final", MusicStyle.Energetic, 136, 53, true, listOf(0, 3, 5, 4), 23, 0xFFDC2626, 0xFF7C3AED),
-        MusicTrack("domingo", "Domingo de Sol", MusicStyle.Upbeat, 112, 60, false, listOf(0, 4, 5, 3), 31, 0xFFF59E0B, 0xFFF97316),
-        MusicTrack("rua_livre", "Rua Livre", MusicStyle.Upbeat, 118, 55, false, listOf(0, 5, 3, 4), 47, 0xFF06B6D4, 0xFF22C55E),
-        MusicTrack("brisa", "Brisa", MusicStyle.Chill, 78, 53, false, listOf(0, 5, 3, 4), 53, 0xFF34D399, 0xFF0EA5E9),
-        MusicTrack("amanhecer", "Amanhecer", MusicStyle.Chill, 70, 52, true, listOf(0, 5, 3, 6), 67, 0xFFA78BFA, 0xFFF472B6),
-        MusicTrack("cume", "Cume", MusicStyle.Epic, 92, 50, true, listOf(0, 5, 2, 6), 71, 0xFF1E3A8A, 0xFF0F766E),
-        MusicTrack("conquista", "Conquista", MusicStyle.Epic, 100, 48, true, listOf(0, 5, 6, 4), 89, 0xFF92400E, 0xFF1F2937),
+    val tracks get() = listOf(
+        MusicTrack("arrancada", tr("Arrancada"), MusicStyle.Energetic, 128, 57, true, listOf(0, 5, 2, 6), 11, 0xFFFF6B00, 0xFFE11D48),
+        MusicTrack("sprint", tr("Sprint Final"), MusicStyle.Energetic, 136, 53, true, listOf(0, 3, 5, 4), 23, 0xFFDC2626, 0xFF7C3AED),
+        MusicTrack("domingo", tr("Domingo de Sol"), MusicStyle.Upbeat, 112, 60, false, listOf(0, 4, 5, 3), 31, 0xFFF59E0B, 0xFFF97316),
+        MusicTrack("rua_livre", tr("Rua Livre"), MusicStyle.Upbeat, 118, 55, false, listOf(0, 5, 3, 4), 47, 0xFF06B6D4, 0xFF22C55E),
+        MusicTrack("brisa", tr("Brisa"), MusicStyle.Chill, 78, 53, false, listOf(0, 5, 3, 4), 53, 0xFF34D399, 0xFF0EA5E9),
+        MusicTrack("amanhecer", tr("Amanhecer"), MusicStyle.Chill, 70, 52, true, listOf(0, 5, 3, 6), 67, 0xFFA78BFA, 0xFFF472B6),
+        MusicTrack("cume", tr("Cume"), MusicStyle.Epic, 92, 50, true, listOf(0, 5, 2, 6), 71, 0xFF1E3A8A, 0xFF0F766E),
+        MusicTrack("conquista", tr("Conquista"), MusicStyle.Epic, 100, 48, true, listOf(0, 5, 6, 4), 89, 0xFF92400E, 0xFF1F2937),
     )
 
     fun byId(id: String?) = tracks.firstOrNull { it.id == id }

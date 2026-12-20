@@ -1,5 +1,8 @@
 package com.fitcrat.app.video
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Camera
@@ -14,23 +17,27 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import com.fitcrat.app.run.RunMath
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
 /** Efeito de câmera do vídeo. */
-enum class VideoEffect(val label: String, val description: String) {
-    Flyover("Voo 3D", "Mapa inclinado e a câmera girando em volta da rota"),
-    Rotate("Rotação", "O mapa dá uma volta enquanto a rota é desenhada"),
-    Zoom("Zoom", "A câmera acompanha você de perto"),
-    Classic("Clássico", "Mapa em cima e as parciais embaixo"),
+enum class VideoEffect(private val labelPt: String, private val descriptionPt: String) {
+    Flyover(trKey("Voo 3D"), trKey("Mapa inclinado e a câmera girando em volta da rota")),
+    Rotate(trKey("Rotação"), trKey("O mapa dá uma volta enquanto a rota é desenhada")),
+    Zoom(trKey("Zoom"), trKey("A câmera acompanha você de perto")),
+    Classic(trKey("Clássico"), trKey("Mapa em cima e as parciais embaixo"));
+
+    val label get() = tr(labelPt)
+    val description get() = tr(descriptionPt)
 }
 
-enum class VideoFormat(val label: String, val width: Int, val height: Int) {
-    Vertical("Vertical 9:16", 720, 1280),
-    Horizontal("Horizontal 16:9", 1280, 720),
+enum class VideoFormat(private val labelPt: String, val width: Int, val height: Int) {
+    Vertical(trKey("Vertical 9:16"), 720, 1280),
+    Horizontal(trKey("Horizontal 16:9"), 1280, 720);
+
+    val label get() = tr(labelPt)
 }
 
 data class VideoOptions(
@@ -288,15 +295,15 @@ class CinematicRenderer(
         val distShown = input.distanceM * (dist / plan.totalM.coerceAtLeast(1.0))
         val time = plan.timeAt(dist)
         val third = if (cycling) {
-            "%.1f".format(Locale.US, if (time > 0) distShown / time * 3.6 else 0.0) to "km/h"
+            "%.1f".format(com.fitcrat.app.i18n.I18n.locale, if (time > 0) distShown / time * 3.6 else 0.0) to "km/h"
         } else {
             RunMath.formatPace(if (distShown > 20) (time / (distShown / 1000)).toInt() else null) to "/km"
         }
         val items = listOf(
-            "%.2f".format(Locale.US, distShown / 1000) to "km",
-            RunMath.formatDuration(time.toLong()) to "tempo",
+            "%.2f".format(com.fitcrat.app.i18n.I18n.locale, distShown / 1000) to "km",
+            RunMath.formatDuration(time.toLong()) to tr("tempo"),
             third,
-            "%.0f".format(Locale.US, input.elevationGainM * prog) to "m subida",
+            "%.0f".format(com.fitcrat.app.i18n.I18n.locale, input.elevationGainM * prog) to tr("m subida"),
         )
         val cw = rect.width() / items.size
         items.forEachIndexed { i, (v, l) ->
@@ -323,8 +330,8 @@ class CinematicRenderer(
         val a = min(1f, age / 0.2f) * min(1f, (1.8f - age) / 0.3f)
         val sec = input.splits[last]
         val best = sec == fastest && input.splits.size > 1
-        val label = (if (best) "★ MELHOR PARCIAL" else "PARCIAL ${last + 1}") + " • " + RunMath.formatSplitDistance(input.splitDistanceM)
-        val value = RunMath.formatSplitTime(sec) + "   " + if (cycling) "%.1f km/h".format(Locale.US, RunMath.splitSpeedKmh(sec, input.splitDistanceM))
+        val label = (if (best) tr("★ MELHOR PARCIAL") else tr("PARCIAL {0}", last + 1)) + " • " + RunMath.formatSplitDistance(input.splitDistanceM)
+        val value = RunMath.formatSplitTime(sec) + "   " + if (cycling) "%.1f km/h".format(com.fitcrat.app.i18n.I18n.locale, RunMath.splitSpeedKmh(sec, input.splitDistanceM))
         else "${RunMath.formatPace(RunMath.splitPace(sec, input.splitDistanceM))} /km"
         val w = min(W - 80f * u, 560f * u); val h = 110f * u
         val y = H - h - 90f * u + (1 - min(1f, age / 0.25f)) * 40f * u
@@ -357,7 +364,7 @@ class CinematicRenderer(
         text.reset(); text.isAntiAlias = true; text.textAlign = Paint.Align.LEFT; text.color = Color.WHITE; text.alpha = (255 * a).toInt()
         text.typeface = black; text.textSize = (if (H > W) 60f else 54f) * u
         val titleY = H - 190f * u
-        c.drawText(ellipsize(input.title.uppercase(Locale("pt", "BR")), if (H > W) 18 else 30), x, titleY, text)
+        c.drawText(ellipsize(input.title.uppercase(com.fitcrat.app.i18n.I18n.locale), if (H > W) 18 else 30), x, titleY, text)
         val tag = listOfNotNull(typeLabel().uppercase(), input.dateLabel?.uppercase()).joinToString(" • ")
         text.typeface = bold; text.textSize = 24f * u
         val tw = text.measureText(tag)
@@ -380,18 +387,18 @@ class CinematicRenderer(
         c.drawText(ellipsize(input.title, 34), cx, y, text)
         y += 120f * u
         text.typeface = black; text.textSize = 128f * u
-        c.drawText("%.2f".format(Locale.US, input.distanceM / 1000), cx, y, text)
+        c.drawText("%.2f".format(com.fitcrat.app.i18n.I18n.locale, input.distanceM / 1000), cx, y, text)
         y += 46f * u
         text.typeface = bold; text.textSize = 30f * u; text.alpha = (210 * a).toInt()
-        c.drawText("quilômetros", cx, y, text)
+        c.drawText(tr("quilômetros"), cx, y, text)
 
-        val pace = if (cycling) "%.1f km/h".format(Locale.US, if (input.elapsedSec > 0) input.distanceM / input.elapsedSec * 3.6 else 0.0)
+        val pace = if (cycling) "%.1f km/h".format(com.fitcrat.app.i18n.I18n.locale, if (input.elapsedSec > 0) input.distanceM / input.elapsedSec * 3.6 else 0.0)
         else "${RunMath.formatPace(input.averagePaceSecPerKm)} /km"
         val grid = listOf(
-            "Tempo" to RunMath.formatDuration(input.elapsedSec),
-            (if (cycling) "Velocidade" else "Ritmo") to pace,
-            "Calorias" to "${input.calories} kcal",
-            "Subida" to "%.0f m".format(input.elevationGainM),
+            tr("Tempo") to RunMath.formatDuration(input.elapsedSec),
+            (if (cycling) tr("Velocidade") else tr("Ritmo")) to pace,
+            tr("Calorias") to "${input.calories} kcal",
+            tr("Subida") to "%.0f m".format(input.elevationGainM),
         )
         y += 80f * u
         val cols = if (portrait) 2 else 4
@@ -410,11 +417,11 @@ class CinematicRenderer(
             val bi = input.splits.indexOf(fastest)
             text.typeface = bold; text.textSize = 28f * u; text.alpha = alpha
             text.color = gold
-            c.drawText("★ Melhor parcial: ${bi + 1} • ${RunMath.formatSplitTime(fastest)}", cx, y, text)
+            c.drawText(tr("★ Melhor parcial: {0} • {1}", bi + 1, RunMath.formatSplitTime(fastest)), cx, y, text)
             text.color = Color.WHITE
         }
         text.typeface = bold; text.textSize = 22f * u; text.alpha = (190 * a).toInt()
-        c.drawText("Gravado com FitCrat", cx, H - 80f * u, text)
+        c.drawText(tr("Gravado com FitCrat"), cx, H - 80f * u, text)
     }
 
     // ------------------------------------------------------------ utilidades
@@ -426,7 +433,7 @@ class CinematicRenderer(
         c.drawPath(path, paint)
     }
 
-    private fun typeLabel() = when (input.type) { "walking" -> "Caminhada"; "cycling" -> "Ciclismo"; else -> "Corrida" }
+    private fun typeLabel() = when (input.type) { "walking" -> tr("Caminhada"); "cycling" -> tr("Ciclismo"); else -> tr("Corrida") }
     private fun ellipsize(s: String, max: Int) = if (s.length <= max) s else s.take(max - 1) + "…"
 
     fun release() { if (ownsMap) map.recycle() }

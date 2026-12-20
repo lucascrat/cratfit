@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.personal
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +46,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fitcrat.app.nutrition.ChatText
 
-private const val GREETING = "Olá! 👋 Sou o **FITCRAT AI**, seu personal trainer virtual.\n\n" +
-    "Posso ajudar com treinos de musculação, corrida, emagrecimento, técnica dos exercícios e nutrição esportiva básica. " +
-    "Uso o seu perfil para personalizar as respostas.\n\nComo posso te ajudar hoje?"
+private val GREETING get() = tr("Olá! 👋 Sou o **FITCRAT AI**, seu personal trainer virtual.\n\n") +
+    tr("Posso ajudar com treinos de musculação, corrida, emagrecimento, técnica dos exercícios e nutrição esportiva básica. ") +
+    tr("Uso o seu perfil para personalizar as respostas.\n\nComo posso te ajudar hoje?")
 
 private fun styled(text: String): AnnotatedString = buildAnnotatedString {
     ChatText.spans(text).forEach { s ->
@@ -68,13 +69,13 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
 
     Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Voltar")) }
             Column(Modifier.weight(1f)) {
-                Text("Personal IA", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text("Online 24h", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(tr("Personal IA"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Text(tr("Online 24h"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
             com.fitcrat.app.ui.monetization.CoinChip()
-            IconButton(onClick = vm::clear, enabled = ui.messages.isNotEmpty() && !ui.sending) { Icon(Icons.Filled.Delete, "Limpar conversa") }
+            IconButton(onClick = vm::clear, enabled = ui.messages.isNotEmpty() && !ui.sending) { Icon(Icons.Filled.Delete, tr("Limpar conversa")) }
         }
 
         LazyColumn(Modifier.weight(1f).padding(horizontal = 12.dp), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -88,21 +89,21 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
             if (ui.messages.isEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ChatText.QUICK.forEach { q -> AssistChip(onClick = { mon.requireCoin("o Personal IA") { vm.send(q) } }, label = { Text(q) }) }
+                        ChatText.QUICK.forEach { q -> AssistChip(onClick = { mon.requireCoin(tr("o Personal IA")) { vm.send(q) } }, label = { Text(q) }) }
                     }
                 }
             }
             if (ui.sending) item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Text("  Pensando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("  Pensando…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             ui.error?.let { err ->
                 item {
                     Column {
                         Text(err, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = { mon.requireCoin("o Personal IA") { vm.retry() } }) { Text("Tentar de novo") }
+                        TextButton(onClick = { mon.requireCoin(tr("o Personal IA")) { vm.retry() } }) { Text(tr("Tentar de novo")) }
                     }
                 }
             }
@@ -111,12 +112,12 @@ fun PersonalScreen(onBack: () -> Unit, vm: PersonalViewModel = viewModel(factory
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = input, onValueChange = { input = it.take(1500) }, modifier = Modifier.weight(1f),
-                placeholder = { Text("Pergunte ao seu personal…") }, maxLines = 4,
+                placeholder = { Text(tr("Pergunte ao seu personal…")) }, maxLines = 4,
             )
             IconButton(
-                onClick = { val text = input; mon.requireCoin("o Personal IA") { vm.send(text); input = "" } },
+                onClick = { val text = input; mon.requireCoin(tr("o Personal IA")) { vm.send(text); input = "" } },
                 enabled = input.isNotBlank() && !ui.sending,
-            ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar", tint = MaterialTheme.colorScheme.primary) }
+            ) { Icon(Icons.AutoMirrored.Filled.Send, tr("Enviar"), tint = MaterialTheme.colorScheme.primary) }
         }
     }
 }

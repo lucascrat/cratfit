@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.home
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,7 +48,6 @@ import com.fitcrat.app.ui.theme.HeroImage
 import com.fitcrat.app.ui.theme.Photos
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -78,26 +78,26 @@ fun HomeScreen(
         HeroImage(Photos.Runner, height = 190.dp) {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                 Text(
-                    DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale("pt", "BR")).format(LocalDate.now()).replaceFirstChar { it.uppercase() },
+                    DateTimeFormatter.ofPattern(tr("EEEE, d 'de' MMMM"), com.fitcrat.app.i18n.I18n.locale).format(LocalDate.now()).replaceFirstChar { it.uppercase() },
                     style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f),
                 )
                 Text(
-                    "${HomeMath.greeting(java.time.LocalTime.now().hour)}, ${name?.substringBefore(' ') ?: "atleta"}!",
+                    "${HomeMath.greeting(java.time.LocalTime.now().hour)}, ${name?.substringBefore(' ') ?: tr("atleta")}!",
                     style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White,
                 )
             }
         }
 
         ui.error?.let {
-            Text("Sem dados agora: $it", color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = vm::refresh) { Text("Tentar de novo") }
+            Text(tr("Sem dados agora: {0}", it), color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = vm::refresh) { Text(tr("Tentar de novo")) }
         }
 
         if (ui.profileLoaded && ui.profile?.weight_kg == null) {
             Card(onClick = onOpenProfile, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Complete seu perfil", fontWeight = FontWeight.Bold)
-                    Text("Com peso, altura e objetivo o app calcula suas metas de calorias. Toque para abrir.", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Complete seu perfil"), fontWeight = FontWeight.Bold)
+                    Text(tr("Com peso, altura e objetivo o app calcula suas metas de calorias. Toque para abrir."), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -108,15 +108,15 @@ fun HomeScreen(
 
         // ---- atalhos ----
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Shortcut("Personal IA", onOpenPersonal, Modifier.weight(1f), photo = Photos.Coach)
-            Shortcut("Jejum", onOpenFasting, Modifier.weight(1f), icon = Icons.Filled.Timer)
-            Shortcut("Comunidade", onOpenSocial, Modifier.weight(1f), icon = Icons.Filled.Groups)
+            Shortcut(tr("Personal IA"), onOpenPersonal, Modifier.weight(1f), photo = Photos.Coach)
+            Shortcut(tr("Jejum"), onOpenFasting, Modifier.weight(1f), icon = Icons.Filled.Timer)
+            Shortcut(tr("Comunidade"), onOpenSocial, Modifier.weight(1f), icon = Icons.Filled.Groups)
         }
 
         WeekCard(ui)
 
-        ui.lastRun?.let { LastCard("Última atividade", it) }
-        ui.lastWorkout?.let { LastCard("Último treino", it) }
+        ui.lastRun?.let { LastCard(tr("Última atividade"), it) }
+        ui.lastWorkout?.let { LastCard(tr("Último treino"), it) }
     }
 }
 
@@ -145,7 +145,7 @@ private fun CaloriesCard(ui: HomeUi) {
     // cartão verde cheio: o destaque principal da tela
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.White)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Hoje", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+            Text(tr("Hoje"), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
             Text("$eaten / $goal kcal", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             LinearProgressIndicator(
                 progress = { (eaten.toFloat() / goal).coerceIn(0f, 1f) },
@@ -153,14 +153,14 @@ private fun CaloriesCard(ui: HomeUi) {
                 color = Color.White, trackColor = Color.White.copy(alpha = 0.3f),
             )
             Text(
-                if (eaten <= goal) "Restam ${goal - eaten} kcal" else "${eaten - goal} kcal acima da meta",
+                if (eaten <= goal) tr("Restam {0} kcal", goal - eaten) else tr("{0} kcal acima da meta", eaten - goal),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "P ${ui.totals.protein.roundToInt()}/${ui.goals.protein}g  •  C ${ui.totals.carbs.roundToInt()}/${ui.goals.carbs}g  •  G ${ui.totals.fats.roundToInt()}/${ui.goals.fats}g",
+                tr("P {0}/{1}g  •  C {2}/{3}g  •  G {4}/{5}g", ui.totals.protein.roundToInt(), ui.goals.protein, ui.totals.carbs.roundToInt(), ui.goals.carbs, ui.totals.fats.roundToInt(), ui.goals.fats),
                 style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f),
             )
-            Text("Água: ${ui.waterMl} / ${ui.goals.waterMl} ml", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
+            Text(tr("Água: {0} / {1} ml", ui.waterMl, ui.goals.waterMl), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.9f))
         }
     }
 }
@@ -169,11 +169,11 @@ private fun CaloriesCard(ui: HomeUi) {
 private fun WeekCard(ui: HomeUi) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Esta semana", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(tr("Esta semana"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Stat("%.1f km".format(Locale.US, ui.week.runKm), if (ui.week.runs == 1) "1 corrida" else "${ui.week.runs} corridas")
-                Stat("${ui.week.workouts}", "treinos")
-                Stat("${ui.week.kcalBurned}", "kcal gastas")
+                Stat("%.1f km".format(com.fitcrat.app.i18n.I18n.locale, ui.week.runKm), if (ui.week.runs == 1) tr("1 corrida") else tr("{0} corridas", ui.week.runs))
+                Stat("${ui.week.workouts}", tr("treinos"))
+                Stat("${ui.week.kcalBurned}", tr("kcal gastas"))
             }
         }
     }
@@ -192,8 +192,8 @@ private fun LastCard(heading: String, a: ActivityDto) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(heading, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(a.title ?: "Atividade", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            val dist = if (a.type != "gym" && a.distanceKm > 0) "%.2f km • ".format(Locale.US, a.distanceKm) else ""
+            Text(a.title ?: tr("Atividade"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            val dist = if (a.type != "gym" && a.distanceKm > 0) "%.2f km • ".format(com.fitcrat.app.i18n.I18n.locale, a.distanceKm) else ""
             Text(
                 "${a.created_at?.take(10) ?: ""} • $dist${a.duration_seconds / 60} min • ${a.calories} kcal",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

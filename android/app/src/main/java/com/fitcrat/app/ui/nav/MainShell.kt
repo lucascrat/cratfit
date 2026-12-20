@@ -1,5 +1,8 @@
 package com.fitcrat.app.ui.nav
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -55,12 +58,15 @@ import com.fitcrat.app.ui.monetization.findActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class Tab(val route: String, val label: String, val icon: ImageVector, val soon: String) {
-    Home("home", "Início", Icons.Filled.Home, "Resumo do dia: calorias, treino e última corrida."),
-    Run("run", "Corrida", Icons.AutoMirrored.Filled.DirectionsRun, "Gravação por GPS com mapa e histórico."),
-    Nutrition("nutrition", "Nutrição", Icons.Filled.Restaurant, "Diário alimentar, contagem de calorias e água."),
-    Gym("gym", "Treino", Icons.Filled.FitnessCenter, "Biblioteca de exercícios, treino ativo e histórico."),
-    Profile("profile", "Perfil", Icons.Filled.Person, ""),
+private enum class Tab(val route: String, private val labelPt: String, val icon: ImageVector, private val soonPt: String) {
+    Home("home", trKey("Início"), Icons.Filled.Home, trKey("Resumo do dia: calorias, treino e última corrida.")),
+    Run("run", trKey("Corrida"), Icons.AutoMirrored.Filled.DirectionsRun, trKey("Gravação por GPS com mapa e histórico.")),
+    Nutrition("nutrition", trKey("Nutrição"), Icons.Filled.Restaurant, trKey("Diário alimentar, contagem de calorias e água.")),
+    Gym("gym", trKey("Treino"), Icons.Filled.FitnessCenter, trKey("Biblioteca de exercícios, treino ativo e histórico.")),
+    Profile("profile", trKey("Perfil"), Icons.Filled.Person, "");
+
+    val label get() = tr(labelPt)
+    val soon get() = tr(soonPt)
 }
 
 @Composable
@@ -93,10 +99,10 @@ fun MainShell(user: User, onLogout: () -> Unit) {
     val recovered by app.container.runRecovered.collectAsState()
     if (recovered) androidx.compose.material3.AlertDialog(
         onDismissRequest = {},
-        title = { Text("Atividade recuperada") },
+        title = { Text(tr("Atividade recuperada")) },
         text = {
             Text(
-                "O app foi fechado durante uma atividade. Guardamos %.2f km em %s. Você pode continuar de onde parou ou finalizar e salvar."
+                tr("O app foi fechado durante uma atividade. Guardamos %.2f km em %s. Você pode continuar de onde parou ou finalizar e salvar.")
                     .format(run.distanceM / 1000, com.fitcrat.app.run.RunMath.formatDuration(run.elapsedSec)),
             )
         },
@@ -104,7 +110,7 @@ fun MainShell(user: User, onLogout: () -> Unit) {
             androidx.compose.material3.TextButton(onClick = {
                 app.container.runRecovered.value = false
                 nav.navigate(Tab.Run.route) { popUpTo(Tab.Home.route) { saveState = true }; launchSingleTop = true; restoreState = true }
-            }) { Text("Ver atividade") }
+            }) { Text(tr("Ver atividade")) }
         },
     )
 
@@ -203,6 +209,6 @@ private fun ComingSoon(title: String, description: String) {
         Spacer(Modifier.height(8.dp))
         Text(description, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
-        Text("Em construção", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
+        Text(tr("Em construção"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline)
     }
 }

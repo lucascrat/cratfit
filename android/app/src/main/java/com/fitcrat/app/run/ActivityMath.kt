@@ -1,5 +1,7 @@
 package com.fitcrat.app.run
 
+import com.fitcrat.app.i18n.tr
+
 /** Uma parcial da página da atividade. `meters` < splitM só na última (trecho final). */
 data class SplitRow(val index: Int, val meters: Double, val sec: Int, val elevDeltaM: Double?) {
     /** Ritmo da parcial em s/km (vale também para o trecho final, que é mais curto). */
@@ -143,5 +145,5 @@ object ActivityMath {
     }
 
     /** Nome curto da conquista: "RP" para o recorde, "2º" e "3º" para as outras posições. */
-    fun rankLabel(rank: Int): String = if (rank == 1) "RP" else "${rank}º"
+    fun rankLabel(rank: Int): String = if (rank == 1) tr("RP") else tr("{0}º", rank)
 }

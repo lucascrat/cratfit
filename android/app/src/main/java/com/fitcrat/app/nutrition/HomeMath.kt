@@ -1,5 +1,6 @@
 package com.fitcrat.app.nutrition
 
+import com.fitcrat.app.i18n.tr
 import com.fitcrat.app.data.ActivityDto
 import java.time.Instant
 import java.time.LocalDate
@@ -28,8 +29,8 @@ object HomeMath {
     }
 
     fun greeting(hour: Int) = when {
-        hour < 12 -> "Bom dia"
-        hour < 18 -> "Boa tarde"
-        else -> "Boa noite"
+        hour < 12 -> tr("Bom dia")
+        hour < 18 -> tr("Boa tarde")
+        else -> tr("Boa noite")
     }
 }

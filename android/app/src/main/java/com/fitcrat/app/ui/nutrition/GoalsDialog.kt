@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.nutrition
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,21 +52,21 @@ fun GoalsDialog(vm: NutritionViewModel, current: Goals, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Metas diárias") },
+        title = { Text(tr("Metas diárias")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Calcular pelo meu perfil", fontWeight = FontWeight.Bold)
+                Text(tr("Calcular pelo meu perfil"), fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(weight, { weight = it }, label = { Text("Peso (kg)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                    OutlinedTextField(height, { height = it }, label = { Text("Altura (cm)") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
+                    OutlinedTextField(weight, { weight = it }, label = { Text(tr("Peso (kg)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                    OutlinedTextField(height, { height = it }, label = { Text(tr("Altura (cm)")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(age, { age = it }, label = { Text("Idade") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
-                    OutlinedTextField(days, { days = it }, label = { Text("Treinos/sem.") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
+                    OutlinedTextField(age, { age = it }, label = { Text(tr("Idade")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
+                    OutlinedTextField(days, { days = it }, label = { Text(tr("Treinos/sem.")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(male, { male = true }, label = { Text("Homem") })
-                    FilterChip(!male, { male = false }, label = { Text("Mulher") })
+                    FilterChip(male, { male = true }, label = { Text(tr("Homem")) })
+                    FilterChip(!male, { male = false }, label = { Text(tr("Mulher")) })
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FitnessGoal.entries.forEach { g -> FilterChip(goal == g, { goal = g }, label = { Text(g.label) }) }
@@ -77,7 +78,7 @@ fun GoalsDialog(vm: NutritionViewModel, current: Goals, onDismiss: () -> Unit) {
                         val a = age.toIntOrNull()
                         val d = days.toIntOrNull()
                         if (w == null || w !in 30.0..300.0 || h == null || h !in 100.0..250.0 || a == null || a !in 10..100 || d == null || d !in 0..7) {
-                            error = "Confira peso (30–300), altura (100–250), idade (10–100) e treinos (0–7)."
+                            error = tr("Confira peso (30–300), altura (100–250), idade (10–100) e treinos (0–7).")
                         } else {
                             val g = NutritionMath.goalsFor(w, h, a, male, d, goal)
                             kcal = g.calories.toString(); protein = g.protein.toString()
@@ -86,16 +87,16 @@ fun GoalsDialog(vm: NutritionViewModel, current: Goals, onDismiss: () -> Unit) {
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Calcular metas") }
+                ) { Text(tr("Calcular metas")) }
 
-                Text("Metas", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                OutlinedTextField(kcal, { kcal = it }, label = { Text("Calorias (kcal)") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.fillMaxWidth())
+                Text(tr("Metas"), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                OutlinedTextField(kcal, { kcal = it }, label = { Text(tr("Calorias (kcal)")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(protein, { protein = it }, label = { Text("Prot. (g)") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
-                    OutlinedTextField(carbs, { carbs = it }, label = { Text("Carbo (g)") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
-                    OutlinedTextField(fats, { fats = it }, label = { Text("Gord. (g)") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
+                    OutlinedTextField(protein, { protein = it }, label = { Text(tr("Prot. (g)")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
+                    OutlinedTextField(carbs, { carbs = it }, label = { Text(tr("Carbo (g)")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
+                    OutlinedTextField(fats, { fats = it }, label = { Text(tr("Gord. (g)")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(water, { water = it }, label = { Text("Água (ml)") }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(water, { water = it }, label = { Text(tr("Água (ml)")) }, singleLine = true, keyboardOptions = numeric, modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
@@ -108,11 +109,11 @@ fun GoalsDialog(vm: NutritionViewModel, current: Goals, onDismiss: () -> Unit) {
                         carbs = carbs.toIntOrNull() ?: -1, fats = fats.toIntOrNull() ?: -1, waterMl = water.toIntOrNull() ?: -1,
                     )
                     if (g.calories !in 800..8000 || g.protein !in 0..1000 || g.carbs !in 0..1500 || g.fats !in 0..500 || g.waterMl !in 500..10000) {
-                        error = "Valores fora do intervalo (calorias 800–8000, água 500–10000 ml)."
+                        error = tr("Valores fora do intervalo (calorias 800–8000, água 500–10000 ml).")
                     } else vm.saveGoals(g, onDismiss)
                 },
-            ) { Text("Salvar") }
+            ) { Text(tr("Salvar")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar")) } },
     )
 }

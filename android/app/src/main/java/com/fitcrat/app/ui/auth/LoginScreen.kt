@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.auth
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -58,7 +59,7 @@ fun LoginScreen(vm: AuthViewModel) {
         com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Gym, height = 200.dp) {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
                 Text("FitCrat", color = androidx.compose.ui.graphics.Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                Text("Corrida • Treino • Nutrição", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
+                Text(tr("Corrida • Treino • Nutrição"), color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
             }
         }
         Spacer(Modifier.height(28.dp))
@@ -66,21 +67,21 @@ fun LoginScreen(vm: AuthViewModel) {
         if (state.registerMode) {
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
-                label = { Text("Nome") }, singleLine = true,
+                label = { Text(tr("Nome")) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
         }
         OutlinedTextField(
             value = email, onValueChange = { email = it },
-            label = { Text("E-mail") }, singleLine = true,
+            label = { Text(tr("E-mail")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = password, onValueChange = { password = it },
-            label = { Text("Senha") }, singleLine = true,
+            label = { Text(tr("Senha")) }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
@@ -98,7 +99,7 @@ fun LoginScreen(vm: AuthViewModel) {
             modifier = Modifier.fillMaxWidth().height(52.dp),
         ) {
             if (state.loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-            else Text(if (state.registerMode) "Criar conta" else "Entrar", fontWeight = FontWeight.Bold)
+            else Text(if (state.registerMode) tr("Criar conta") else tr("Entrar"), fontWeight = FontWeight.Bold)
         }
 
         if (vm.googleEnabled) {
@@ -112,12 +113,12 @@ fun LoginScreen(vm: AuthViewModel) {
                     androidx.compose.ui.res.painterResource(com.fitcrat.app.R.drawable.ic_google), null, Modifier.size(20.dp),
                 )
                 Spacer(Modifier.size(12.dp))
-                Text("Continuar com Google", fontWeight = FontWeight.Bold)
+                Text(tr("Continuar com Google"), fontWeight = FontWeight.Bold)
             }
         }
 
         TextButton(onClick = vm::toggleMode) {
-            Text(if (state.registerMode) "Já tenho conta" else "Criar uma conta")
+            Text(if (state.registerMode) tr("Já tenho conta") else tr("Criar uma conta"))
         }
         com.fitcrat.app.ui.safety.TermsNotice()
     }

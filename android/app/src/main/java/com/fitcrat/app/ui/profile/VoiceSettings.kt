@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.profile
 
+import com.fitcrat.app.i18n.tr
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,22 +55,23 @@ fun VoiceSettings() {
                 AiMascot(size = 64.dp, mood = MascotMood.Happy)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Voz do app", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text("Usada pelo Crati e nos avisos da corrida", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Voz do app"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(tr("Usada pelo Crati e nos avisos da corrida"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Crati fala o resultado da foto do prato", Modifier.weight(1f))
+                Text(tr("Crati fala o resultado da foto do prato"), Modifier.weight(1f))
                 Switch(checked = talks, onCheckedChange = voice::setMascotTalks)
             }
-            Text("Velocidade da fala", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Velocidade da fala"), style = MaterialTheme.typography.labelLarge)
             Slider(value = rate, onValueChange = voice::setRate, valueRange = 0.7f..1.4f, steps = 6)
 
             val shown = if (expanded) options else options.take(4)
             if (options.isEmpty()) {
-                Text("Carregando vozes do aparelho…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Carregando vozes do aparelho…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val current = selected ?: options.firstOrNull()?.name
+            // a voz salva pode ser de outro idioma: aí vale a melhor do idioma atual
+            val current = selected?.takeIf { s -> options.any { it.name == s } } ?: options.firstOrNull()?.name
             shown.forEach { o ->
                 Row(
                     Modifier.fillMaxWidth().clickable { voice.select(o.name) },
@@ -77,17 +79,17 @@ fun VoiceSettings() {
                 ) {
                     RadioButton(selected = o.name == current, onClick = { voice.select(o.name) })
                     Text(o.label, Modifier.weight(1f))
-                    Icon(Icons.Filled.RecordVoiceOver, "Ouvir", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Filled.RecordVoiceOver, tr("Ouvir"), tint = MaterialTheme.colorScheme.primary)
                 }
             }
-            if (options.size > 4) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Mostrar menos" else "Ver todas as ${options.size} vozes") }
+            if (options.size > 4) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) tr("Mostrar menos") else tr("Ver todas as {0} vozes", options.size)) }
             Text(
-                "Dica: as vozes \"muito natural\" do Google soam mais reais. Para baixar mais vozes, abra as configurações de voz do aparelho.",
+                tr("Dica: as vozes \"muito natural\" do Google soam mais reais. Para baixar mais vozes, abra as configurações de voz do aparelho."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             TextButton(onClick = {
                 runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            }) { Text("Abrir configurações de voz do aparelho") }
+            }) { Text(tr("Abrir configurações de voz do aparelho")) }
         }
     }
 }

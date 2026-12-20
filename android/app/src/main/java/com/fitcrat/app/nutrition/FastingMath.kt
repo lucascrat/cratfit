@@ -1,5 +1,6 @@
 ﻿package com.fitcrat.app.nutrition
 
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 
 data class FastingPlan(val id: String, val title: String, val desc: String, val fastingHours: Int, val eatingHours: Int)
@@ -13,24 +14,24 @@ data class FastingEntry(val startedAt: Long, val endedAt: Long, val planId: Stri
 object FastingMath {
     const val DEFAULT_PLAN = "16:8"
 
-    val PLANS = listOf(
-        FastingPlan("12:12", "Iniciante (12:12)", "Ideal para começar. Janela de alimentação normal.", 12, 12),
-        FastingPlan("14:10", "Leve (14:10)", "Um pouco mais desafiador, ótimo para perder peso gradual.", 14, 10),
-        FastingPlan("16:8", "Clássico (16:8)", "O método mais popular. Pule o café da manhã ou o jantar.", 16, 8),
-        FastingPlan("18:6", "Intermediário (18:6)", "Para quem já está acostumado. Potencializa a queima de gordura.", 18, 6),
-        FastingPlan("20:4", "Guerreiro (20:4)", "Jejum prolongado. Janela curta para refeições densas.", 20, 4),
-        FastingPlan("23:1", "OMAD (23:1)", "Uma refeição ao dia. Extremo, para usuários avançados.", 23, 1),
+    val PLANS get() = listOf(
+        FastingPlan("12:12", tr("Iniciante (12:12)"), tr("Ideal para começar. Janela de alimentação normal."), 12, 12),
+        FastingPlan("14:10", tr("Leve (14:10)"), tr("Um pouco mais desafiador, ótimo para perder peso gradual."), 14, 10),
+        FastingPlan("16:8", tr("Clássico (16:8)"), tr("O método mais popular. Pule o café da manhã ou o jantar."), 16, 8),
+        FastingPlan("18:6", tr("Intermediário (18:6)"), tr("Para quem já está acostumado. Potencializa a queima de gordura."), 18, 6),
+        FastingPlan("20:4", tr("Guerreiro (20:4)"), tr("Jejum prolongado. Janela curta para refeições densas."), 20, 4),
+        FastingPlan("23:1", tr("OMAD (23:1)"), tr("Uma refeição ao dia. Extremo, para usuários avançados."), 23, 1),
     )
 
-    val STAGES = listOf(
-        FastingStage(0, 4, "Digestão ativa", "Seu corpo está digerindo a última refeição. A insulina está alta e você usa a glicose do alimento como energia.", listOf("Insulina alta", "Glicose como energia", "Não é jejum ainda")),
-        FastingStage(4, 8, "Queda da insulina", "A insulina começa a cair e o corpo passa a usar o glicogênio armazenado no fígado.", listOf("Insulina cai", "Uso de glicogênio", "Fome inicial")),
-        FastingStage(8, 12, "Início do jejum real", "O glicogênio do fígado está acabando. O corpo começa, timidamente, a usar gordura.", listOf("Fim do glicogênio", "Aumento do glucagon", "Início da queima de gordura")),
-        FastingStage(12, 18, "Queima de gordura", "O corpo entra no modo de queima de gordura e começa a produzir corpos cetônicos. O GH aumenta.", listOf("Queima de gordura ativa", "Produção de cetonas", "GH aumenta")),
-        FastingStage(18, 24, "Autofagia começa", "Reciclagem celular: o corpo começa a limpar células velhas e danificadas. A insulina está muito baixa.", listOf("Autofagia", "Cetose iniciando", "Modo economia")),
-        FastingStage(24, 36, "Cetose profunda", "A queima de gordura está acelerada e a autofagia aumenta. A fome costuma diminuir.", listOf("Cetose eficiente", "Fome diminui", "Alta queima de gordura")),
-        FastingStage(36, 48, "Pico de autofagia", "A limpeza celular é significativa. O corpo usa gordura como combustível principal.", listOf("Autofagia máxima", "Queima acelerada", "Cuidado com eletrólitos")),
-        FastingStage(48, 72, "Estado avançado", "Níveis altos de corpos cetônicos. Exige cuidado extremo.", listOf("Hormônio do crescimento alto", "Proteção de massa magra", "Metabolismo mais lento")),
+    val STAGES get() = listOf(
+        FastingStage(0, 4, tr("Digestão ativa"), tr("Seu corpo está digerindo a última refeição. A insulina está alta e você usa a glicose do alimento como energia."), listOf(tr("Insulina alta"), tr("Glicose como energia"), tr("Não é jejum ainda"))),
+        FastingStage(4, 8, tr("Queda da insulina"), tr("A insulina começa a cair e o corpo passa a usar o glicogênio armazenado no fígado."), listOf(tr("Insulina cai"), tr("Uso de glicogênio"), tr("Fome inicial"))),
+        FastingStage(8, 12, tr("Início do jejum real"), tr("O glicogênio do fígado está acabando. O corpo começa, timidamente, a usar gordura."), listOf(tr("Fim do glicogênio"), tr("Aumento do glucagon"), tr("Início da queima de gordura"))),
+        FastingStage(12, 18, tr("Queima de gordura"), tr("O corpo entra no modo de queima de gordura e começa a produzir corpos cetônicos. O GH aumenta."), listOf(tr("Queima de gordura ativa"), tr("Produção de cetonas"), tr("GH aumenta"))),
+        FastingStage(18, 24, tr("Autofagia começa"), tr("Reciclagem celular: o corpo começa a limpar células velhas e danificadas. A insulina está muito baixa."), listOf(tr("Autofagia"), tr("Cetose iniciando"), tr("Modo economia"))),
+        FastingStage(24, 36, tr("Cetose profunda"), tr("A queima de gordura está acelerada e a autofagia aumenta. A fome costuma diminuir."), listOf(tr("Cetose eficiente"), tr("Fome diminui"), tr("Alta queima de gordura"))),
+        FastingStage(36, 48, tr("Pico de autofagia"), tr("A limpeza celular é significativa. O corpo usa gordura como combustível principal."), listOf(tr("Autofagia máxima"), tr("Queima acelerada"), tr("Cuidado com eletrólitos"))),
+        FastingStage(48, 72, tr("Estado avançado"), tr("Níveis altos de corpos cetônicos. Exige cuidado extremo."), listOf(tr("Hormônio do crescimento alto"), tr("Proteção de massa magra"), tr("Metabolismo mais lento"))),
     )
 
     fun plan(id: String?): FastingPlan = PLANS.firstOrNull { it.id == id } ?: PLANS.first { it.id == DEFAULT_PLAN }

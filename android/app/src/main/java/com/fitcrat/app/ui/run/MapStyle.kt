@@ -1,5 +1,8 @@
 package com.fitcrat.app.ui.run
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,14 +34,15 @@ import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.MapType
 
 /** Estilos de mapa que a pessoa pode escolher (vale para todos os mapas do app e para o vídeo). */
-enum class MapStyle(val label: String, val type: MapType, val json: String? = null) {
-    Standard("Padrão", MapType.NORMAL),
-    Satellite("Satélite", MapType.SATELLITE),
-    Hybrid("Satélite com ruas", MapType.HYBRID),
-    Terrain("Relevo", MapType.TERRAIN),
-    Dark("Escuro", MapType.NORMAL, DARK_JSON),
-    Clean("Minimalista", MapType.NORMAL, CLEAN_JSON);
+enum class MapStyle(private val labelPt: String, val type: MapType, val json: String? = null) {
+    Standard(trKey("Padrão"), MapType.NORMAL),
+    Satellite(trKey("Satélite"), MapType.SATELLITE),
+    Hybrid(trKey("Satélite com ruas"), MapType.HYBRID),
+    Terrain(trKey("Relevo"), MapType.TERRAIN),
+    Dark(trKey("Escuro"), MapType.NORMAL, DARK_JSON),
+    Clean(trKey("Minimalista"), MapType.NORMAL, CLEAN_JSON);
 
+    val label get() = tr(labelPt)
     val options: MapStyleOptions? get() = json?.let { MapStyleOptions(it) }
 }
 
@@ -70,7 +74,7 @@ fun MapStyleButton(modifier: Modifier = Modifier, compact: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Surface(onClick = { open = true }, shape = RoundedCornerShape(20.dp), color = Color.White.copy(alpha = 0.94f), shadowElevation = 2.dp, modifier = modifier) {
         Row(Modifier.padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Layers, "Estilo do mapa", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.Layers, tr("Estilo do mapa"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             if (!compact) {
                 Spacer(Modifier.width(6.dp))
                 Text(current.label, fontWeight = FontWeight.Bold, color = Color(0xFF14231A), style = MaterialTheme.typography.labelLarge)

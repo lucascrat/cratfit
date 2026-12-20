@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.tr
 import com.fitcrat.app.BuildConfig
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.json.Json
@@ -344,6 +345,6 @@ class ApiClient(private val tokens: TokenStore, val json: Json) {
         val msg = runCatching {
             (json.parseToJsonElement(raw) as? JsonObject)?.get("error")?.jsonPrimitive?.content
         }.getOrNull()
-        return msg ?: "Erro ${resp.code()}"
+        return msg ?: tr("Erro {0}", resp.code())
     }
 }

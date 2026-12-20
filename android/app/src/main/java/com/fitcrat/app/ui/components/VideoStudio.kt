@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.components
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -118,8 +119,8 @@ fun VideoStudioDialog(route: List<RoutePoint>, title: String, onClose: () -> Uni
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Fechar") }
-                    Text("Criar vídeo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr("Fechar")) }
+                    Text(tr("Criar vídeo"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
@@ -135,7 +136,7 @@ fun VideoStudioDialog(route: List<RoutePoint>, title: String, onClose: () -> Uni
                         MapStyleButton(Modifier.align(Alignment.TopStart).padding(10.dp))
                     }
 
-                    Section("Efeito de câmera")
+                    Section(tr("Efeito de câmera"))
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         VideoEffect.entries.forEach { e ->
                             EffectCard(e, e == effect) { effect = e }
@@ -143,7 +144,7 @@ fun VideoStudioDialog(route: List<RoutePoint>, title: String, onClose: () -> Uni
                     }
                     Text(effect.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp, top = 8.dp))
 
-                    Section("Formato")
+                    Section(tr("Formato"))
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         VideoFormat.entries.forEach { f ->
                             FilterChip(
@@ -152,18 +153,18 @@ fun VideoStudioDialog(route: List<RoutePoint>, title: String, onClose: () -> Uni
                             )
                         }
                     }
-                    if (effect == VideoEffect.Classic) Text("O Clássico é sempre vertical.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp))
+                    if (effect == VideoEffect.Classic) Text(tr("O Clássico é sempre vertical."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp))
 
-                    Section("Música")
+                    Section(tr("Música"))
                     Text(
-                        "Trilhas compostas pelo FitCrat: livres de direitos autorais, pode postar onde quiser.",
+                        tr("Trilhas compostas pelo FitCrat: livres de direitos autorais, pode postar onde quiser."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp),
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.padding(horizontal = 16.dp)) {
                         MusicTile(
-                            name = "Sem música", selected = music == null, colors = listOf(Color(0xFF5C6F63), Color(0xFF3A4A40)),
+                            name = tr("Sem música"), selected = music == null, colors = listOf(Color(0xFF5C6F63), Color(0xFF3A4A40)),
                             icon = Icons.Filled.MusicOff, loading = false,
                         ) { music = null; MusicPreview.stop(); playing = null }
                     }
@@ -201,7 +202,7 @@ fun VideoStudioDialog(route: List<RoutePoint>, title: String, onClose: () -> Uni
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 72.dp).height(54.dp), shape = RoundedCornerShape(18.dp),
                 ) {
                     if (creating) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
-                    else Text("Criar vídeo", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    else Text(tr("Criar vídeo"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
@@ -247,7 +248,7 @@ private fun MusicTile(name: String, sub: String? = null, selected: Boolean, colo
                 Text(name, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 if (sub != null) Text(sub, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
             }
-            if (selected) Icon(Icons.Filled.CheckCircle, "Escolhida", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp))
+            if (selected) Icon(Icons.Filled.CheckCircle, tr("Escolhida"), tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(22.dp))
         }
     }
 }

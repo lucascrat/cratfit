@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 import java.io.IOException
 import okhttp3.MediaType.Companion.toMediaType
@@ -150,11 +151,11 @@ class SocialRepository(private val client: ApiClient) {
         if (r.isSuccessful && body != null) Result.success(body)
         else Result.failure(Exception(client.errorMessage(r)))
     } catch (_: IOException) {
-        Result.failure(Exception("Sem conexão com o servidor."))
+        Result.failure(Exception(tr("Sem conexão com o servidor.")))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
-        Result.failure(Exception(e.message ?: "Erro inesperado"))
+        Result.failure(Exception(e.message ?: tr("Erro inesperado")))
     }
 
     /** Página do feed. following = só de quem eu sigo; before = created_at do último item (rolagem infinita). */
@@ -162,11 +163,11 @@ class SocialRepository(private val client: ApiClient) {
         api { client.api.feed(limit, if (following) "following" else null, before) }.map { it.data.orEmpty() }
 
     suspend fun user(id: String): Result<PublicUserDto> =
-        api { client.api.publicUser(id) }.mapCatching { it.data ?: error("Perfil não encontrado") }
+        api { client.api.publicUser(id) }.mapCatching { it.data ?: error(tr("Perfil não encontrado")) }
     suspend fun userPosts(id: String, before: String? = null): Result<List<FeedItemDto>> =
         api { client.api.userPosts(id, 30, before) }.map { it.data.orEmpty() }
     suspend fun toggleFollow(id: String): Result<FollowResult> =
-        api { client.api.follow(id) }.mapCatching { it.data ?: error("Resposta vazia") }
+        api { client.api.follow(id) }.mapCatching { it.data ?: error(tr("Resposta vazia")) }
     suspend fun followers(id: String): Result<List<PersonDto>> = api { client.api.followers(id) }.map { it.data.orEmpty() }
     suspend fun following(id: String): Result<List<PersonDto>> = api { client.api.following(id) }.map { it.data.orEmpty() }
     suspend fun search(q: String): Result<List<PersonDto>> = api { client.api.searchUsers(q) }.map { it.data.orEmpty() }
@@ -188,7 +189,7 @@ class SocialRepository(private val client: ApiClient) {
 
     /** Guarda no R2 uma foto de post. Devolve o link público. */
     suspend fun uploadPostPhoto(jpeg: ByteArray): Result<String> =
-        api { client.api.uploadActivityImage(part(jpeg, "foto.jpg")) }.mapCatching { it.link ?: error("O servidor não guardou a foto.") }
+        api { client.api.uploadActivityImage(part(jpeg, "foto.jpg")) }.mapCatching { it.link ?: error(tr("O servidor não guardou a foto.")) }
 
     /** Troca a lista de fotos do carrossel (as tiradas da lista saem do R2 no servidor). */
     suspend fun setPhotos(activityId: String, urls: List<String>): Result<List<String>> =
@@ -202,31 +203,31 @@ class SocialRepository(private val client: ApiClient) {
     /** Envia a foto de perfil e grava no usuário. Devolve o usuário atualizado. */
     suspend fun setAvatar(jpeg: ByteArray): Result<User> {
         val url = api { client.api.uploadAvatar(part(jpeg, "avatar.jpg")) }.getOrElse { return Result.failure(it) }.link
-            ?: return Result.failure(Exception("O servidor não guardou a foto. Tente de novo."))
-        return api { client.api.editMe(ProfileEditRequest(avatar_url = url)) }.mapCatching { it.data ?: error("Resposta vazia") }
+            ?: return Result.failure(Exception(tr("O servidor não guardou a foto. Tente de novo.")))
+        return api { client.api.editMe(ProfileEditRequest(avatar_url = url)) }.mapCatching { it.data ?: error(tr("Resposta vazia")) }
     }
 
     /** Guarda no R2 a foto do prato analisada pela IA. Devolve o link público. */
     suspend fun uploadMealPhoto(jpeg: ByteArray): Result<String> =
-        api { client.api.uploadMealPhoto(part(jpeg, "prato.jpg")) }.mapCatching { it.link ?: error("Sem link") }
+        api { client.api.uploadMealPhoto(part(jpeg, "prato.jpg")) }.mapCatching { it.link ?: error(tr("Sem link")) }
 
     /** Guarda no R2 o vídeo da atividade e liga o link à atividade. */
     suspend fun attachVideo(activityId: String, mp4: java.io.File): Result<String> {
         val body = mp4.asRequestBody("video/mp4".toMediaType())
         val filePart = okhttp3.MultipartBody.Part.createFormData("file", "atividade.mp4", body)
         val url = api { client.api.uploadActivityVideo(filePart) }.getOrElse { return Result.failure(it) }.link
-            ?: return Result.failure(Exception("Sem link"))
+            ?: return Result.failure(Exception(tr("Sem link")))
         return api { client.api.patchActivity(activityId, PatchActivityRequest(video_url = url)) }.map { url }
     }
 
     suspend fun setBio(bio: String): Result<User> =
-        api { client.api.editMe(ProfileEditRequest(bio = bio.trim().take(160))) }.mapCatching { it.data ?: error("Resposta vazia") }
+        api { client.api.editMe(ProfileEditRequest(bio = bio.trim().take(160))) }.mapCatching { it.data ?: error(tr("Resposta vazia")) }
 
     private fun part(bytes: ByteArray, name: String) = okhttp3.MultipartBody.Part.createFormData(
         "file", name, bytes.toRequestBody("image/jpeg".toMediaType()),
     )
     suspend fun toggleLike(id: String): Result<Boolean> =
-        api { client.api.like(id) }.mapCatching { it.data?.liked ?: error("Resposta vazia") }
+        api { client.api.like(id) }.mapCatching { it.data?.liked ?: error(tr("Resposta vazia")) }
     suspend fun comments(id: String): Result<List<CommentDto>> = api { client.api.comments(id) }.map { it.data.orEmpty() }
     suspend fun addComment(id: String, text: String): Result<Unit> = api { client.api.addComment(id, CommentRequest(text)) }.map { }
 

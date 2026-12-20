@@ -1,5 +1,6 @@
 package com.fitcrat.app.monetization
 
+import com.fitcrat.app.i18n.tr
 import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.Lifecycle
@@ -144,7 +145,7 @@ class Monetization(context: Context, private val repo: WalletRepository, private
     suspend fun watchRewarded(activity: Activity, kind: RewardKind): RewardOutcome = scope.async { watch(activity, kind) }.await()
 
     private suspend fun watch(activity: Activity, kind: RewardKind): RewardOutcome {
-        val uid = userId() ?: return RewardOutcome.Failed("Entre na sua conta.")
+        val uid = userId() ?: return RewardOutcome.Failed(tr("Entre na sua conta."))
         val nonce = UUID.randomUUID().toString().replace("-", "")
         when (val shown = Ads.showReward(activity, kind, uid, nonce)) {
             Ads.Shown.NotEarned -> { Ads.preloadReward(app, kind); return RewardOutcome.NotWatched }
@@ -165,7 +166,7 @@ class Monetization(context: Context, private val repo: WalletRepository, private
             }
         }
         refresh()
-        return RewardOutcome.Failed("O vídeo ainda não foi confirmado. Suas moedas aparecem em instantes.")
+        return RewardOutcome.Failed(tr("O vídeo ainda não foi confirmado. Suas moedas aparecem em instantes."))
     }
 
     /** Roda o recurso que estava esperando moedas e fecha o convite. */

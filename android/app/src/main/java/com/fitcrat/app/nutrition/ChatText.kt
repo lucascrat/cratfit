@@ -1,14 +1,16 @@
 ﻿package com.fitcrat.app.nutrition
 
+import com.fitcrat.app.i18n.tr
+
 /** Trecho de texto; [bold] = estava entre ** **. */
 data class TextSpan(val text: String, val bold: Boolean)
 
 object ChatText {
-    val QUICK = listOf(
-        "Monte um treino de peito e tríceps para hoje",
-        "Como começar a correr do zero?",
-        "Dicas para emagrecer com saúde",
-        "Como evitar lesões na corrida?",
+    val QUICK get() = listOf(
+        tr("Monte um treino de peito e tríceps para hoje"),
+        tr("Como começar a correr do zero?"),
+        tr("Dicas para emagrecer com saúde"),
+        tr("Como evitar lesões na corrida?"),
     )
 
     /** Converte **negrito** em trechos; ** sem par fica como texto normal. */

@@ -82,8 +82,15 @@ class FitCratApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.fitcrat.app.i18n.I18n.load(this)
         container = AppContainer(this)
         container.keepRunSafe(CoroutineScope(SupervisorJob() + Dispatchers.Main))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.fitcrat.app.i18n.I18n.load(this, newConfig) // a pessoa trocou o idioma do celular
+        container.voice.languageChanged()
     }
 
     /** Emite quando há internet: logo ao começar a observar (se houver) e a cada vez que ela volta. */

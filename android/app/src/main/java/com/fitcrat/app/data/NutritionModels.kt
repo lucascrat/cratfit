@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 
 // Modelos da API de nutrição (api/src/routes/nutrition.js).
@@ -110,8 +111,8 @@ data class AnalyzeImageRequest(val imageBase64: String, val mimeType: String)
 
 @Serializable
 data class AnalysisItem(
-    val name: String = "Alimento",
-    val portion: String = "1 porção",
+    val name: String = tr("Alimento"),
+    val portion: String = tr("1 porção"),
     val calories: Int = 0,
     val protein: Double = 0.0,
     val carbs: Double = 0.0,

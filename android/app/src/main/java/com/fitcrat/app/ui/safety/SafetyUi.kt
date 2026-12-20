@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.safety
 
+import com.fitcrat.app.i18n.tr
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -45,10 +46,10 @@ object BlockedUsers {
     val ids = mutableStateListOf<String>()
 }
 
-private val REASONS = listOf(
-    "spam" to "Spam ou golpe", "ofensivo" to "Ofensivo ou de ódio", "nudez" to "Nudez ou conteúdo sexual",
-    "violencia" to "Violência", "assedio" to "Assédio", "perigoso" to "Incentiva algo perigoso",
-    "errado" to "Informação errada", "outro" to "Outro motivo",
+private val REASONS get() = listOf(
+    "spam" to tr("Spam ou golpe"), "ofensivo" to tr("Ofensivo ou de ódio"), "nudez" to tr("Nudez ou conteúdo sexual"),
+    "violencia" to tr("Violência"), "assedio" to tr("Assédio"), "perigoso" to tr("Incentiva algo perigoso"),
+    "errado" to tr("Informação errada"), "outro" to tr("Outro motivo"),
 )
 
 @Composable
@@ -65,7 +66,7 @@ fun ReportDialog(type: String, targetId: String, details: String? = null, onClos
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Denunciar") },
+        title = { Text(tr("Denunciar")) },
         text = {
             Column {
                 REASONS.forEach { (key, label) ->
@@ -81,12 +82,12 @@ fun ReportDialog(type: String, targetId: String, details: String? = null, onClos
                 sending = true
                 scope.launch {
                     repo.report(type, targetId, reason!!, details)
-                        .onSuccess { Toast.makeText(context, "Denúncia enviada. Obrigado.", Toast.LENGTH_SHORT).show(); onClose() }
+                        .onSuccess { Toast.makeText(context, tr("Denúncia enviada. Obrigado."), Toast.LENGTH_SHORT).show(); onClose() }
                         .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show(); sending = false }
                 }
-            }) { Text("Enviar") }
+            }) { Text(tr("Enviar")) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancelar")) } },
     )
 }
 
@@ -111,7 +112,7 @@ fun SafetyMenu(
                 .onSuccess { now ->
                     isBlocked = now
                     if (now) BlockedUsers.ids.add(id) else BlockedUsers.ids.remove(id)
-                    Toast.makeText(context, if (now) "Pessoa bloqueada." else "Pessoa desbloqueada.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, if (now) tr("Pessoa bloqueada.") else tr("Pessoa desbloqueada."), Toast.LENGTH_SHORT).show()
                 }
                 .onFailure { Toast.makeText(context, it.message, Toast.LENGTH_LONG).show() }
         }
@@ -119,12 +120,12 @@ fun SafetyMenu(
 
     Box(modifier) {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, "Denunciar ou bloquear", tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else tint)
+            Icon(Icons.Filled.MoreVert, tr("Denunciar ou bloquear"), tint = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else tint)
         }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text("Denunciar") }, onClick = { open = false; reporting = true })
+            DropdownMenuItem(text = { Text(tr("Denunciar")) }, onClick = { open = false; reporting = true })
             if (authorId != null) DropdownMenuItem(
-                text = { Text(if (isBlocked) "Desbloquear" else "Bloquear ${authorName?.substringBefore(' ') ?: "usuário"}") },
+                text = { Text(if (isBlocked) tr("Desbloquear") else tr("Bloquear {0}", authorName?.substringBefore(' ') ?: tr("usuário"))) },
                 onClick = { open = false; if (isBlocked) toggleBlock() else confirmBlock = true },
             )
         }
@@ -132,10 +133,10 @@ fun SafetyMenu(
     if (reporting) ReportDialog(type, targetId) { reporting = false }
     if (confirmBlock) AlertDialog(
         onDismissRequest = { confirmBlock = false },
-        title = { Text("Bloquear ${authorName ?: "esta pessoa"}?") },
-        text = { Text("Vocês deixam de se seguir e um não vê mais as publicações e comentários do outro.") },
-        confirmButton = { TextButton(onClick = { confirmBlock = false; toggleBlock() }) { Text("Bloquear") } },
-        dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text("Cancelar") } },
+        title = { Text(tr("Bloquear {0}?", authorName ?: tr("esta pessoa"))) },
+        text = { Text(tr("Vocês deixam de se seguir e um não vê mais as publicações e comentários do outro.")) },
+        confirmButton = { TextButton(onClick = { confirmBlock = false; toggleBlock() }) { Text(tr("Bloquear")) } },
+        dismissButton = { TextButton(onClick = { confirmBlock = false }) { Text(tr("Cancelar")) } },
     )
 }
 
@@ -144,7 +145,7 @@ fun SafetyMenu(
 fun ReportAiLink(feature: String, answer: String, modifier: Modifier = Modifier) {
     var reporting by remember { mutableStateOf(false) }
     Text(
-        "Denunciar resposta",
+        tr("Denunciar resposta"),
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.clickable { reporting = true }.padding(vertical = 4.dp, horizontal = 2.dp),
     )
@@ -160,12 +161,12 @@ fun TermsNotice(modifier: Modifier = Modifier) {
     fun open(path: String) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sitePage(path)))) } }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            "Ao criar uma conta ou entrar, você concorda com:",
+            tr("Ao criar uma conta ou entrar, você concorda com:"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
         Row(horizontalArrangement = Arrangement.Center) {
-            TextButton(onClick = { open("/termos") }) { Text("Termos de uso") }
-            TextButton(onClick = { open("/privacidade") }) { Text("Privacidade") }
+            TextButton(onClick = { open("/termos") }) { Text(tr("Termos de uso")) }
+            TextButton(onClick = { open("/privacidade") }) { Text(tr("Privacidade")) }
         }
     }
 }
@@ -181,21 +182,22 @@ fun DeleteAccountButton(onDeleted: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     TextButton(onClick = { open = true; typed = ""; error = null }, modifier = Modifier.fillMaxWidth()) {
-        Text("Excluir minha conta", color = MaterialTheme.colorScheme.error)
+        Text(tr("Excluir minha conta"), color = MaterialTheme.colorScheme.error)
     }
+    val word = tr("EXCLUIR##digitar") // só confere aqui; o servidor recebe sempre "EXCLUIR"
     if (open) AlertDialog(
         onDismissRequest = { if (!sending) open = false },
-        title = { Text("Excluir a conta?") },
+        title = { Text(tr("Excluir a conta?")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Isso apaga para sempre seus treinos, corridas, refeições, publicações, fotos e vídeos. Não dá para desfazer.")
-                Text("Tem assinatura Premium? Cancele antes em Google Play › Assinaturas: excluir a conta não cancela a cobrança.", fontWeight = FontWeight.Bold)
-                OutlinedTextField(typed, { typed = it }, label = { Text("Digite EXCLUIR") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(tr("Isso apaga para sempre seus treinos, corridas, refeições, publicações, fotos e vídeos. Não dá para desfazer."))
+                Text(tr("Tem assinatura Premium? Cancele antes em Google Play › Assinaturas: excluir a conta não cancela a cobrança."), fontWeight = FontWeight.Bold)
+                OutlinedTextField(typed, { typed = it }, label = { Text(tr("Digite {0}", word)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
-            TextButton(enabled = typed.trim().equals("EXCLUIR", ignoreCase = true) && !sending, onClick = {
+            TextButton(enabled = typed.trim().equals(word, ignoreCase = true) && !sending, onClick = {
                 sending = true
                 scope.launch {
                     repo.deleteAccount()
@@ -203,8 +205,8 @@ fun DeleteAccountButton(onDeleted: () -> Unit) {
                         .onFailure { error = it.message }
                     sending = false
                 }
-            }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
+            }) { Text(tr("Excluir"), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(enabled = !sending, onClick = { open = false }) { Text("Cancelar") } },
+        dismissButton = { TextButton(enabled = !sending, onClick = { open = false }) { Text(tr("Cancelar")) } },
     )
 }

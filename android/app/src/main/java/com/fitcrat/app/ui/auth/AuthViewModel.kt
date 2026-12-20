@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.auth
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -53,7 +54,7 @@ class AuthViewModel(private val repo: AuthRepository) : ViewModel() {
     fun googleSignIn(activityContext: Context) {
         if (_state.value.loading) return
         if (!googleEnabled) {
-            _state.update { it.copy(error = "Login com Google não configurado neste build.") }
+            _state.update { it.copy(error = tr("Login com Google não configurado neste build.")) }
             return
         }
         _state.update { it.copy(loading = true, error = null) }
@@ -70,10 +71,10 @@ class AuthViewModel(private val repo: AuthRepository) : ViewModel() {
     fun logout() = repo.logout()
 
     private fun validate(name: String, email: String, password: String, register: Boolean): String? = when {
-        !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Informe um e-mail válido."
-        register && name.isBlank() -> "Informe seu nome."
-        register && password.length < 8 -> "A senha deve ter pelo menos 8 caracteres."
-        password.isEmpty() -> "Informe a senha."
+        !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> tr("Informe um e-mail válido.")
+        register && name.isBlank() -> tr("Informe seu nome.")
+        register && password.length < 8 -> tr("A senha deve ter pelo menos 8 caracteres.")
+        password.isEmpty() -> tr("Informe a senha.")
         else -> null
     }
 

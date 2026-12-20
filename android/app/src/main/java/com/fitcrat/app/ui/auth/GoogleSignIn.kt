@@ -1,5 +1,6 @@
 ﻿package com.fitcrat.app.ui.auth
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -26,17 +27,17 @@ object GoogleSignIn {
         val cred = CredentialManager.create(activityContext).getCredential(activityContext, request).credential
         if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             GoogleResult.Token(GoogleIdTokenCredential.createFrom(cred.data).idToken)
-        } else GoogleResult.Error("Resposta inesperada do Google.")
+        } else GoogleResult.Error(tr("Resposta inesperada do Google."))
     } catch (e: GetCredentialCancellationException) {
         // "[16]" não é a pessoa desistindo: o Google recusou (ex.: assinatura do app não cadastrada)
-        if (e.message?.contains("[16]") == true) GoogleResult.Error("O Google não autorizou o login neste app. Tente de novo mais tarde.")
+        if (e.message?.contains("[16]") == true) GoogleResult.Error(tr("O Google não autorizou o login neste app. Tente de novo mais tarde."))
         else GoogleResult.Cancelled
     } catch (_: NoCredentialException) {
-        GoogleResult.Error("Nenhuma conta Google encontrada neste aparelho.")
+        GoogleResult.Error(tr("Nenhuma conta Google encontrada neste aparelho."))
     } catch (_: GoogleIdTokenParsingException) {
-        GoogleResult.Error("Não foi possível ler a resposta do Google.")
+        GoogleResult.Error(tr("Não foi possível ler a resposta do Google."))
     } catch (e: GetCredentialException) {
         android.util.Log.w("GoogleSignIn", "falhou: ${e.type}", e)
-        GoogleResult.Error("Não foi possível entrar com o Google. Tente de novo.")
+        GoogleResult.Error(tr("Não foi possível entrar com o Google. Tente de novo."))
     }
 }

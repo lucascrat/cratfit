@@ -1,5 +1,7 @@
 package com.fitcrat.app.run
 
+import com.fitcrat.app.i18n.tr
+
 /** Frases faladas durante a atividade (como os avisos de áudio do Strava). */
 object VoiceCues {
 
@@ -9,10 +11,10 @@ object VoiceCues {
         val km = s.splits.size
         val last = s.splits.lastOrNull()
         return buildString {
-            append(if (km == 1) "1 quilômetro. " else "$km quilômetros. ")
-            append("Tempo: ${duration(s.elapsedSec)}. ")
-            if (last != null) append("Último quilômetro: ${pace(last)}. ")
-            s.averagePaceSecPerKm?.let { append("Ritmo médio: ${pace(it)} por quilômetro.") }
+            append(if (km == 1) tr("1 quilômetro. ") else tr("{0} quilômetros. ", km))
+            append(tr("Tempo: {0}. ", duration(s.elapsedSec)))
+            if (last != null) append(tr("Último quilômetro: {0}. ", pace(last)))
+            s.averagePaceSecPerKm?.let { append(tr("Ritmo médio: {0} por quilômetro.", pace(it))) }
         }.trim()
     }
 
@@ -20,27 +22,27 @@ object VoiceCues {
     fun shortSplit(s: RunState): String {
         val n = s.splits.size
         val sec = s.splits.lastOrNull() ?: return ""
-        val dist = if (s.splitDistanceM < 1000) "${s.splitDistanceM} metros" else "${s.splitDistanceM / 1000.0} quilômetros".replace('.', ',')
-        return "Parcial $n, $dist: ${duration(sec.toLong())}. Ritmo ${pace(RunMath.splitPace(sec, s.splitDistanceM))} por quilômetro."
+        val dist = if (s.splitDistanceM < 1000) tr("{0} metros", s.splitDistanceM) else tr("{0} quilômetros", java.text.NumberFormat.getInstance(com.fitcrat.app.i18n.I18n.locale).format(s.splitDistanceM / 1000.0))
+        return tr("Parcial {0}, {1}: {2}. Ritmo {3} por quilômetro.", n, dist, duration(sec.toLong()), pace(RunMath.splitPace(sec, s.splitDistanceM)))
     }
 
     fun duration(sec: Long): String {
         val h = sec / 3600; val m = (sec % 3600) / 60; val s = sec % 60
         val parts = buildList {
-            if (h > 0) add(if (h == 1L) "1 hora" else "$h horas")
-            if (m > 0) add(if (m == 1L) "1 minuto" else "$m minutos")
-            if (s > 0 || isEmpty()) add(if (s == 1L) "1 segundo" else "$s segundos")
+            if (h > 0) add(if (h == 1L) tr("1 hora") else tr("{0} horas", h))
+            if (m > 0) add(if (m == 1L) tr("1 minuto") else tr("{0} minutos", m))
+            if (s > 0 || isEmpty()) add(if (s == 1L) tr("1 segundo") else tr("{0} segundos", s))
         }
-        return parts.joinToString(" e ")
+        return parts.joinToString(tr(" e "))
     }
 
     /** 330 -> "5 e 30"; 300 -> "5 minutos"; 59 -> "59 segundos". */
     fun pace(secPerKm: Int): String {
         val m = secPerKm / 60; val s = secPerKm % 60
         return when {
-            m == 0 -> "$s segundos"
-            s == 0 -> if (m == 1) "1 minuto" else "$m minutos"
-            else -> "$m e $s"
+            m == 0 -> tr("{0} segundos", s)
+            s == 0 -> if (m == 1) tr("1 minuto") else tr("{0} minutos", m)
+            else -> tr("{0} e {1}##ritmo", m, s)
         }
     }
 }

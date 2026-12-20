@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.personal
 
+import com.fitcrat.app.i18n.tr
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -44,7 +45,7 @@ class PersonalViewModel(private val repo: PersonalRepository) : ViewModel() {
         viewModelScope.launch {
             repo.send(_ui.value.messages)
                 .onSuccess { reply -> _ui.update { it.copy(messages = it.messages + ChatMessageDto("assistant", reply), sending = false) } }
-                .onFailure { e -> _ui.update { it.copy(sending = false, error = e.message ?: "Falha ao conversar") } }
+                .onFailure { e -> _ui.update { it.copy(sending = false, error = e.message ?: tr("Falha ao conversar")) } }
         }
     }
 

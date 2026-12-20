@@ -1,5 +1,6 @@
 package com.fitcrat.app.run.coach
 
+import com.fitcrat.app.i18n.tr
 import com.fitcrat.app.run.RunState
 import com.fitcrat.app.run.VoiceCues
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,13 +105,13 @@ class CoachGuide(private val save: (GuideState?) -> Unit = {}, initial: GuideSta
         val n = g.copy(index = g.index + 1, startM = startM, startSec = startSec, results = g.results + r)
         set(n)
         lastCoachSec = startSec
-        return n.step?.let(CoachText::say) ?: "Treino concluído. Parabéns! Você já pode finalizar."
+        return n.step?.let(CoachText::say) ?: tr("Treino concluído. Parabéns! Você já pode finalizar.")
     }
 
     /** Aviso de 10 segundos e correção de ritmo, sem tagarelar. */
     private fun coach(g: GuideState, s: CoachStep, run: RunState): String? {
         val left = s.seconds?.let { it - (run.elapsedSec - g.startSec) }
-        if (left != null && s.seconds > 30 && left <= 10 && warned != g.index) { warned = g.index; return "Faltam 10 segundos." }
+        if (left != null && s.seconds > 30 && left <= 10 && warned != g.index) { warned = g.index; return tr("Faltam 10 segundos.") }
         val pace = g.stepPace(run) ?: return null
         val fast = s.paceFast ?: return null
         val slow = s.paceSlow ?: return null
@@ -118,9 +119,9 @@ class CoachGuide(private val save: (GuideState?) -> Unit = {}, initial: GuideSta
         val every = if (s.kind == StepKind.Work) 60 else 180
         if (inStep < 40 || run.elapsedSec - lastCoachSec < every) return null
         val text = when {
-            s.kind == StepKind.Work && pace > slow + 8 -> "Acelere um pouco."
-            s.kind == StepKind.Work && pace < fast - 12 -> "Segure o ritmo para aguentar até o fim."
-            s.kind != StepKind.Work && pace < fast - 15 -> "Mais devagar, este trecho é leve."
+            s.kind == StepKind.Work && pace > slow + 8 -> tr("Acelere um pouco.")
+            s.kind == StepKind.Work && pace < fast - 12 -> tr("Segure o ritmo para aguentar até o fim.")
+            s.kind != StepKind.Work && pace < fast - 15 -> tr("Mais devagar, este trecho é leve.")
             else -> return null
         }
         lastCoachSec = run.elapsedSec
@@ -132,16 +133,16 @@ class CoachGuide(private val save: (GuideState?) -> Unit = {}, initial: GuideSta
 object CoachText {
     fun clock(sec: Long) = "%d:%02d".format(sec / 60, sec % 60)
     fun pace(sec: Int) = clock(sec.toLong())
-    fun distance(m: Int): String = if (m < 1000) "$m m" else "%.1f km".format(java.util.Locale("pt", "BR"), m / 1000.0)
+    fun distance(m: Int): String = if (m < 1000) "$m m" else "%.1f km".format(com.fitcrat.app.i18n.I18n.locale, m / 1000.0)
     fun length(s: CoachStep): String = s.meters?.let(::distance) ?: s.seconds!!.let { if (it % 60 == 0) "${it / 60} min" else if (it < 60) "$it s" else clock(it.toLong()) }
-    fun paceRange(s: CoachStep): String? = if (s.paceFast == null || s.paceSlow == null) null else "${pace(s.paceFast)} a ${pace(s.paceSlow)} /km"
+    fun paceRange(s: CoachStep): String? = if (s.paceFast == null || s.paceSlow == null) null else tr("{0} a {1} /km", pace(s.paceFast), pace(s.paceSlow))
 
     fun name(s: CoachStep, type: SessionType? = null): String = when (s.kind) {
-        StepKind.Warmup -> "Aquecimento"
-        StepKind.Easy -> "Corrida leve"
-        StepKind.Work -> if (type == SessionType.WalkRun) "Correr" else "Forte"
-        StepKind.Recover -> if (type == SessionType.WalkRun) "Andar" else "Recuperar"
-        StepKind.Cooldown -> "Volta à calma"
+        StepKind.Warmup -> tr("Aquecimento")
+        StepKind.Easy -> tr("Corrida leve")
+        StepKind.Work -> if (type == SessionType.WalkRun) tr("Correr") else tr("Forte")
+        StepKind.Recover -> if (type == SessionType.WalkRun) tr("Andar") else tr("Recuperar")
+        StepKind.Cooldown -> tr("Volta à calma")
     }
 
     /** Linhas do treino com as repetições juntas: "6 × 400 m", "Recuperar 2 min". */
@@ -152,8 +153,8 @@ object CoachText {
             when {
                 s.kind == StepKind.Work && work.size > 1 -> if (!grouped) {
                     grouped = true
-                    add("${work.size} × ${length(s)} ${if (session.type == SessionType.WalkRun) "correndo" else "forte"}" to paceRange(s))
-                    session.steps.firstOrNull { it.kind == StepKind.Recover }?.let { add("${length(it)} ${if (session.type == SessionType.WalkRun) "andando" else "de recuperação"} entre eles" to null) }
+                    add(tr("{0} × {1} {2}", work.size, length(s), if (session.type == SessionType.WalkRun) tr("correndo") else tr("forte")) to paceRange(s))
+                    session.steps.firstOrNull { it.kind == StepKind.Recover }?.let { add(tr("{0} {1} entre eles", length(it), if (session.type == SessionType.WalkRun) tr("andando") else tr("de recuperação")) to null) }
                 }
                 s.kind == StepKind.Recover -> Unit
                 else -> add("${name(s, session.type)} • ${length(s)}" to paceRange(s))
@@ -162,19 +163,19 @@ object CoachText {
     }
 
     private fun spoken(s: CoachStep) = s.meters?.let { m ->
-        if (m < 1000) "$m metros" else (if (m % 1000 == 0) "${m / 1000}" else "%.1f".format(java.util.Locale("pt", "BR"), m / 1000.0)) + if (m < 2000) " quilômetro" else " quilômetros"
+        if (m < 1000) tr("{0} metros", m) else (if (m % 1000 == 0) "${m / 1000}" else "%.1f".format(com.fitcrat.app.i18n.I18n.locale, m / 1000.0)) + if (m == 1000) tr(" quilômetro") else if (m < 2000) tr(" quilômetro##fração") else tr(" quilômetros")
     } ?: VoiceCues.duration(s.seconds!!.toLong())
 
     fun say(s: CoachStep): String {
-        val rep = if (s.kind == StepKind.Work && (s.reps ?: 1) > 1) "Repetição ${s.rep} de ${s.reps}. " else ""
+        val rep = if (s.kind == StepKind.Work && (s.reps ?: 1) > 1) tr("Repetição {0} de {1}. ", s.rep, s.reps) else ""
         val head = when (s.kind) {
-            StepKind.Warmup -> "Aqueça por"
-            StepKind.Easy -> "Corra leve por"
-            StepKind.Work -> "${rep}Forte por"
-            StepKind.Recover -> "Recupere por"
-            StepKind.Cooldown -> "Volta à calma. Vá leve por"
+            StepKind.Warmup -> tr("Aqueça por")
+            StepKind.Easy -> tr("Corra leve por")
+            StepKind.Work -> tr("{0}Forte por", rep)
+            StepKind.Recover -> tr("Recupere por")
+            StepKind.Cooldown -> tr("Volta à calma. Vá leve por")
         }
-        val pace = if (s.kind == StepKind.Work && s.paceFast != null && s.paceSlow != null) " Ritmo entre ${VoiceCues.pace(s.paceFast)} e ${VoiceCues.pace(s.paceSlow)} por quilômetro." else ""
+        val pace = if (s.kind == StepKind.Work && s.paceFast != null && s.paceSlow != null) tr(" Ritmo entre {0} e {1} por quilômetro.", VoiceCues.pace(s.paceFast), VoiceCues.pace(s.paceSlow)) else ""
         return "$head ${spoken(s)}.$pace"
     }
 }

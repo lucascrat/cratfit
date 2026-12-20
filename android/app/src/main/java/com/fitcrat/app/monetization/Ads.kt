@@ -1,5 +1,6 @@
 package com.fitcrat.app.monetization
 
+import com.fitcrat.app.i18n.tr
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -78,7 +79,7 @@ object Ads {
     }
 
     /** Espaço Econômico Europeu, Reino Unido e Suíça. */
-    private fun consentRegion(): Boolean = Locale.getDefault().country.uppercase(Locale.ROOT) in setOf(
+    private fun consentRegion(): Boolean = android.content.res.Resources.getSystem().configuration.locales[0].country.uppercase(Locale.ROOT) in setOf(
         "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IS", "IE", "IT", "LV", "LI", "LT",
         "LU", "MT", "NL", "NO", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "GB", "CH",
     )
@@ -173,7 +174,7 @@ object Ads {
     suspend fun showReward(activity: Activity, kind: RewardKind, userId: String, nonce: String): Shown {
         val ssv = ServerSideVerificationOptions.Builder().setUserId(userId).setCustomData(nonce).build()
         if (!ready.value) init(activity) // app aberto sem internet: tenta de novo agora
-        val none = Shown.Error("Nenhum vídeo disponível agora. Tente de novo em instantes.")
+        val none = Shown.Error(tr("Nenhum vídeo disponível agora. Tente de novo em instantes."))
         return when (kind) {
             RewardKind.Full -> {
                 val ad = full.obtain(activity) ?: return none
@@ -196,7 +197,7 @@ object Ads {
             }
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 Log.w(TAG, "premiado: ${error.message}")
-                if (cont.isActive) cont.resume(Shown.Error("Não foi possível mostrar o vídeo."))
+                if (cont.isActive) cont.resume(Shown.Error(tr("Não foi possível mostrar o vídeo.")))
             }
         }) { earned = true }
     }

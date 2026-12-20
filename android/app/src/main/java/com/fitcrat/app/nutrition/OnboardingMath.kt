@@ -1,15 +1,21 @@
 ﻿package com.fitcrat.app.nutrition
 
+import com.fitcrat.app.i18n.trKey
+
+import com.fitcrat.app.i18n.tr
 import java.time.LocalDate
 
-enum class OnboardingStep(val title: String, val hint: String) {
-    Gender("Qual é o seu sexo?", "Usado no cálculo do seu gasto de calorias."),
-    Age("Quantos anos você tem?", "Entre 10 e 100 anos."),
-    Weight("Qual é o seu peso?", "Em quilos, ex.: 72,5"),
-    Height("Qual é a sua altura?", "Em centímetros, ex.: 175"),
-    Level("Qual é o seu nível de condicionamento?", "Seja sincero: isso ajusta a dificuldade."),
-    Goal("Qual é o seu objetivo?", "Define sua meta diária de calorias."),
-    Days("Quantos dias por semana você treina?", "De 1 a 7 dias."),
+enum class OnboardingStep(private val titlePt: String, private val hintPt: String) {
+    Gender(trKey("Qual é o seu sexo?"), trKey("Usado no cálculo do seu gasto de calorias.")),
+    Age(trKey("Quantos anos você tem?"), trKey("Entre 10 e 100 anos.")),
+    Weight(trKey("Qual é o seu peso?"), trKey("Em quilos, ex.: 72,5")),
+    Height(trKey("Qual é a sua altura?"), trKey("Em centímetros, ex.: 175")),
+    Level(trKey("Qual é o seu nível de condicionamento?"), trKey("Seja sincero: isso ajusta a dificuldade.")),
+    Goal(trKey("Qual é o seu objetivo?"), trKey("Define sua meta diária de calorias.")),
+    Days(trKey("Quantos dias por semana você treina?"), trKey("De 1 a 7 dias."));
+
+    val title get() = tr(titlePt)
+    val hint get() = tr(hintPt)
 }
 
 data class OnboardingData(

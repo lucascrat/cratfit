@@ -1,5 +1,6 @@
 package com.fitcrat.app.video
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -15,7 +16,6 @@ import android.graphics.Typeface
 import com.fitcrat.app.run.RunMath
 import kotlinx.coroutines.ensureActive
 import java.io.File
-import java.util.Locale
 import kotlin.coroutines.coroutineContext
 import kotlin.math.cos
 import kotlin.math.max
@@ -278,11 +278,11 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
         val distShown = input.distanceM * (dist / plan.totalM.coerceAtLeast(1.0))
         val time = plan.timeAt(dist)
         y += 90f
-        stat(c, 40f, y, "%.2f".format(Locale.US, distShown / 1000), "km")
-        stat(c, 280f, y, RunMath.formatDuration(time.toLong()), "tempo")
+        stat(c, 40f, y, "%.2f".format(com.fitcrat.app.i18n.I18n.locale, distShown / 1000), "km")
+        stat(c, 280f, y, RunMath.formatDuration(time.toLong()), tr("tempo"))
         val third = if (cycling) {
             val kmh = if (time > 0) distShown / time * 3.6 else 0.0
-            "%.1f".format(Locale.US, kmh) to "km/h"
+            "%.1f".format(com.fitcrat.app.i18n.I18n.locale, kmh) to "km/h"
         } else {
             val pace = if (distShown > 20) (time / (distShown / 1000)).toInt() else null
             RunMath.formatPace(pace) to "/km"
@@ -303,7 +303,7 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
         // lista das últimas parciais
         val listTop = y + 175f
         text.reset(); text.isAntiAlias = true; text.textAlign = Paint.Align.LEFT; text.typeface = bold; text.textSize = 24f; text.color = inkSoft
-        c.drawText("PARCIAIS • ${RunMath.formatSplitDistance(input.splitDistanceM)}", 40f, listTop, text)
+        c.drawText(tr("PARCIAIS • {0}", RunMath.formatSplitDistance(input.splitDistanceM)), 40f, listTop, text)
         val rows = min(done, 6)
         val first = done - rows
         for (r in 0 until rows) {
@@ -312,7 +312,7 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
         }
         if (done == 0) {
             text.typeface = Typeface.DEFAULT; text.textSize = 24f; text.color = inkSoft
-            c.drawText("A primeira parcial aparece aqui…", 40f, listTop + 60f, text)
+            c.drawText(tr("A primeira parcial aparece aqui…"), 40f, listTop + 60f, text)
         }
     }
 
@@ -327,13 +327,13 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
         text.reset(); text.isAntiAlias = true; text.textAlign = Paint.Align.LEFT; text.color = Color.WHITE; text.alpha = (255 * alpha).toInt()
         text.typeface = bold; text.textSize = 24f
         c.drawText(
-            (if (best) "MELHOR PARCIAL • " else "PARCIAL ${i + 1} • ") + RunMath.formatSplitDistance(input.splitDistanceM),
+            (if (best) tr("MELHOR PARCIAL • ") else tr("PARCIAL {0} • ", i + 1)) + RunMath.formatSplitDistance(input.splitDistanceM),
             70f, y + 44f, text,
         )
         text.typeface = black; text.textSize = 66f
         c.drawText(RunMath.formatSplitTime(sec), 70f, y + 116f, text)
         text.typeface = bold; text.textSize = 30f; text.textAlign = Paint.Align.RIGHT
-        val rate = if (cycling) "%.1f km/h".format(Locale.US, RunMath.splitSpeedKmh(sec, input.splitDistanceM))
+        val rate = if (cycling) "%.1f km/h".format(com.fitcrat.app.i18n.I18n.locale, RunMath.splitSpeedKmh(sec, input.splitDistanceM))
         else "${RunMath.formatPace(RunMath.splitPace(sec, input.splitDistanceM))} /km"
         c.drawText(rate, W - 70f, y + 108f, text)
         c.restore()
@@ -394,17 +394,17 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
         c.drawText(ellipsize(input.title, 34), 50f, 160f, text)
 
         text.alpha = alpha; text.typeface = black; text.textSize = 140f
-        c.drawText("%.2f".format(Locale.US, input.distanceM / 1000), 44f, 320f, text)
+        c.drawText("%.2f".format(com.fitcrat.app.i18n.I18n.locale, input.distanceM / 1000), 44f, 320f, text)
         text.typeface = bold; text.textSize = 36f
-        c.drawText("quilômetros", 54f, 370f, text)
+        c.drawText(tr("quilômetros"), 54f, 370f, text)
 
-        val pace = if (cycling) "%.1f km/h".format(Locale.US, if (input.elapsedSec > 0) input.distanceM / input.elapsedSec * 3.6 else 0.0)
+        val pace = if (cycling) "%.1f km/h".format(com.fitcrat.app.i18n.I18n.locale, if (input.elapsedSec > 0) input.distanceM / input.elapsedSec * 3.6 else 0.0)
         else "${RunMath.formatPace(input.averagePaceSecPerKm)} /km"
         val grid = listOf(
-            "Tempo" to RunMath.formatDuration(input.elapsedSec),
-            (if (cycling) "Velocidade" else "Ritmo médio") to pace,
-            "Calorias" to "${input.calories} kcal",
-            "Subida" to "%.0f m".format(input.elevationGainM),
+            tr("Tempo") to RunMath.formatDuration(input.elapsedSec),
+            (if (cycling) tr("Velocidade") else tr("Ritmo médio")) to pace,
+            tr("Calorias") to "${input.calories} kcal",
+            tr("Subida") to "%.0f m".format(input.elevationGainM),
         )
         grid.forEachIndexed { i, (label, value) ->
             val x = 50f + (i % 2) * 320f
@@ -422,7 +422,7 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
             c.drawRoundRect(RectF(40f, y - 50f, W - 40f, y + 40f), 26f, 26f, paint)
             text.typeface = bold; text.textSize = 30f; text.alpha = alpha; text.color = Color.WHITE
             c.drawText(
-                "★ Melhor parcial: ${bestIdx + 1} • ${RunMath.formatSplitTime(fastest!!)}" +
+                tr("★ Melhor parcial: {0} • {1}", bestIdx + 1, RunMath.formatSplitTime(fastest!!)) +
                     if (cycling) "" else " (${RunMath.formatPace(RunMath.splitPace(fastest, input.splitDistanceM))}/km)",
                 64f, y + 6f, text,
             )
@@ -445,11 +445,11 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
             }
             if (input.splits.size > rows.size) {
                 text.typeface = Typeface.DEFAULT; text.textSize = 22f; text.alpha = (200 * ta).toInt()
-                c.drawText("+ ${input.splits.size - rows.size} parciais", 56f, y + rows.size * rowH + 24f, text)
+                c.drawText(tr("+ {0} parciais", input.splits.size - rows.size), 56f, y + rows.size * rowH + 24f, text)
             }
         }
         text.typeface = bold; text.textSize = 24f; text.alpha = (200 * ta).toInt(); text.textAlign = Paint.Align.CENTER
-        c.drawText("Gravado com FitCrat", W / 2f, H - 60f, text)
+        c.drawText(tr("Gravado com FitCrat"), W / 2f, H - 60f, text)
     }
 
     // ------------------------------------------------------------ utilidades
@@ -470,7 +470,7 @@ private class FrameRenderer(private val plan: VideoPlan, shot: MapShot?) : Video
 
     private fun lerp(a: PointF, b: PointF, f: Float) = PointF(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
 
-    private fun typeLabel() = when (input.type) { "walking" -> "Caminhada"; "cycling" -> "Ciclismo"; else -> "Corrida" }
+    private fun typeLabel() = when (input.type) { "walking" -> tr("Caminhada"); "cycling" -> tr("Ciclismo"); else -> tr("Corrida") }
 
     private fun ellipsize(s: String, max: Int) = if (s.length <= max) s else s.take(max - 1) + "…"
 }

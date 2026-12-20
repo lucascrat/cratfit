@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.nutrition
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +102,7 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
             item {
                 com.fitcrat.app.ui.theme.HeroImage(com.fitcrat.app.ui.theme.Photos.Food, height = 130.dp) {
                     Text(
-                        "Nutrição", Modifier.align(Alignment.BottomStart).padding(20.dp),
+                        tr("Nutrição"), Modifier.align(Alignment.BottomStart).padding(20.dp),
                         style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
                         color = Color.White,
                     )
@@ -114,11 +115,11 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
             item { ExerciseCard(ui.exerciseKcal) { exerciseOpen = true } }
             item { TrendCard(ui.trend, ui.restingKcal != null) { historyOpen = true } }
 
-            val byName = ui.meals.groupBy { it.name ?: "Refeição" }
+            val byName = ui.meals.groupBy { it.name ?: tr("Refeição") }
             val names = NutritionMath.MEAL_ORDER + byName.keys.filter { it !in NutritionMath.MEAL_ORDER }
             items(names, key = { it }) { name ->
                 MealSection(
-                    name = name,
+                    name = tr(name), // gravada em português
                     meals = byName[name].orEmpty(),
                     onAdd = { addMeal = name; addMode = "ai"; autoCamera = false; addOpen = true },
                     onDelete = { toDelete = it },
@@ -132,7 +133,7 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
             androidx.compose.material3.SmallFloatingActionButton(
                 onClick = { addMeal = NutritionMath.mealForHour(java.time.LocalTime.now().hour); addMode = "search"; autoCamera = false; addOpen = true },
                 containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary,
-            ) { Icon(Icons.Filled.Add, contentDescription = "Buscar alimento") }
+            ) { Icon(Icons.Filled.Add, contentDescription = tr("Buscar alimento")) }
             Box(Modifier.clickable(onClick = ::openSnap)) { com.fitcrat.app.ui.components.SnapCameraButton() }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp, start = 16.dp, end = 16.dp))
@@ -154,10 +155,10 @@ fun NutritionScreen(vm: NutritionViewModel = viewModel(factory = NutritionViewMo
     toDelete?.let { item ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Remover item?") },
-            text = { Text("${item.name ?: "Item"} será removido do diário.") },
-            confirmButton = { TextButton(onClick = { vm.deleteItem(item.id); toDelete = null }) { Text("Remover", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } },
+            title = { Text(tr("Remover item?")) },
+            text = { Text(tr("{0} será removido do diário.", item.name ?: tr("Item"))) },
+            confirmButton = { TextButton(onClick = { vm.deleteItem(item.id); toDelete = null }) { Text(tr("Remover"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(tr("Cancelar")) } },
         )
     }
 }
@@ -171,19 +172,19 @@ private fun DayHeader(
     onGoals: () -> Unit,
 ) {
     val label = when (date) {
-        LocalDate.now() -> "Hoje"
-        LocalDate.now().minusDays(1) -> "Ontem"
-        else -> date.format(DateTimeFormatter.ofPattern("EEE, dd/MM", Locale("pt", "BR")))
+        LocalDate.now() -> tr("Hoje")
+        LocalDate.now().minusDays(1) -> tr("Ontem")
+        else -> date.format(DateTimeFormatter.ofPattern(tr("EEE, dd/MM"), com.fitcrat.app.i18n.I18n.locale))
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onChange(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Dia anterior") }
+        IconButton(onClick = { onChange(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Dia anterior")) }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (date != LocalDate.now()) TextButton(onClick = onToday) { Text("Voltar para hoje") }
+            if (date != LocalDate.now()) TextButton(onClick = onToday) { Text(tr("Voltar para hoje")) }
             else if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
         }
-        IconButton(onClick = { onChange(1) }, enabled = date.isBefore(LocalDate.now())) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Próximo dia") }
-        IconButton(onClick = onGoals) { Icon(Icons.Filled.Settings, "Metas") }
+        IconButton(onClick = { onChange(1) }, enabled = date.isBefore(LocalDate.now())) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Próximo dia")) }
+        IconButton(onClick = onGoals) { Icon(Icons.Filled.Settings, tr("Metas")) }
     }
 }
 
@@ -205,17 +206,17 @@ private fun SummaryCard(
             }
             ProgressBar(kcal / kcalGoal.coerceAtLeast(1), if (remaining < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             Text(
-                if (remaining >= 0) "Restam $remaining kcal" else "${-remaining} kcal acima da meta",
+                if (remaining >= 0) tr("Restam {0} kcal", remaining) else tr("{0} kcal acima da meta", -remaining),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Macro("Proteína", protein, proteinGoal, Color(0xFF6C8CFF), Modifier.weight(1f))
-                Macro("Carbo", carbs, carbsGoal, Color(0xFFFF9F43), Modifier.weight(1f))
-                Macro("Gordura", fats, fatsGoal, Color(0xFFFFD43B), Modifier.weight(1f))
+                Macro(tr("Proteína"), protein, proteinGoal, Color(0xFF6C8CFF), Modifier.weight(1f))
+                Macro(tr("Carbo"), carbs, carbsGoal, Color(0xFFFF9F43), Modifier.weight(1f))
+                Macro(tr("Gordura"), fats, fatsGoal, Color(0xFFFFD43B), Modifier.weight(1f))
             }
             if (!goalsSaved) {
-                TextButton(onClick = onEditGoals) { Text("Defina suas metas pelo seu perfil") }
+                TextButton(onClick = onEditGoals) { Text(tr("Defina suas metas pelo seu perfil")) }
             }
         }
     }
@@ -246,7 +247,7 @@ private fun WaterCard(ml: Int, goalMl: Int, onAdd: (Int) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.WaterDrop, null, tint = Blue)
-                Text(" Água", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(tr(" Água"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("$ml / $goalMl ml", color = Blue, fontWeight = FontWeight.Bold)
             }
             ProgressBar(ml / goalMl.coerceAtLeast(1).toDouble(), Blue)
@@ -270,16 +271,16 @@ private fun MealSection(name: String, meals: List<MealDto>, onAdd: () -> Unit, o
                     Text(name, fontWeight = FontWeight.Bold)
                     if (items.isNotEmpty()) Text("$kcal kcal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, "Adicionar em $name", tint = MaterialTheme.colorScheme.primary) }
+                IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, tr("Adicionar em {0}", name), tint = MaterialTheme.colorScheme.primary) }
             }
             items.forEach { item ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(item.name ?: "Item")
+                        Text(item.name ?: tr("Item"))
                         item.portion_desc?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     Text("${(item.calories ?: 0.0).roundToInt()} kcal")
-                    IconButton(onClick = { onDelete(item) }) { Icon(Icons.Filled.Close, "Remover", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    IconButton(onClick = { onDelete(item) }) { Icon(Icons.Filled.Close, tr("Remover"), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         }

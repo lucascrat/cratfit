@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.gym
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -69,9 +70,9 @@ class GymViewModel(
 
     fun addExercise(e: ExerciseDto) {
         val d = _draft.value ?: WorkoutDraft(startedAt = System.currentTimeMillis())
-        if (d.exercises.any { it.id == e.id }) { _message.value = "${e.name} já está no treino"; return }
+        if (d.exercises.any { it.id == e.id }) { _message.value = tr("{0} já está no treino", e.name); return }
         update(d.copy(exercises = d.exercises + WorkoutExercise(e.id, e.name)))
-        _message.value = "${e.name} adicionado ao treino"
+        _message.value = tr("{0} adicionado ao treino", e.name)
     }
 
     fun removeExercise(index: Int) = edit { d -> d.copy(exercises = d.exercises.filterIndexed { i, _ -> i != index }) }
@@ -107,7 +108,7 @@ class GymViewModel(
     fun finish(onSaved: () -> Unit) {
         val d = _draft.value ?: return
         if (_saving.value) return
-        if (GymMath.doneSets(d) == 0) { _message.value = "Marque ao menos uma série como feita"; return }
+        if (GymMath.doneSets(d) == 0) { _message.value = tr("Marque ao menos uma série como feita"); return }
         viewModelScope.launch {
             _saving.value = true
             val seconds = ((System.currentTimeMillis() - d.startedAt) / 1000).toInt().coerceAtLeast(60)
@@ -124,8 +125,8 @@ class GymViewModel(
                 notes = GymMath.notes(d),
             )
             when (val r = activities.save(req)) {
-                is SaveResult.Sent -> { update(null); _message.value = "Treino salvo!"; onSaved(); loadHistory() }
-                SaveResult.Queued -> { update(null); _message.value = "Sem internet: treino guardado e será enviado depois"; onSaved() }
+                is SaveResult.Sent -> { update(null); _message.value = tr("Treino salvo!"); onSaved(); loadHistory() }
+                SaveResult.Queued -> { update(null); _message.value = tr("Sem internet: treino guardado e será enviado depois"); onSaved() }
                 is SaveResult.Failed -> _message.value = r.message
             }
             _saving.value = false

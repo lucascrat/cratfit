@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.tr
 import java.io.IOException
 import java.time.LocalDate
 
@@ -11,11 +12,11 @@ class NutritionRepository(private val client: ApiClient) {
         if (r.isSuccessful && body != null) Result.success(body)
         else Result.failure(Exception(client.errorMessage(r)))
     } catch (_: IOException) {
-        Result.failure(Exception("Sem conexão com o servidor."))
+        Result.failure(Exception(tr("Sem conexão com o servidor.")))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e // cancelado (ex.: novo toque): não é erro
     } catch (e: Exception) {
-        Result.failure(Exception(e.message ?: "Erro inesperado"))
+        Result.failure(Exception(e.message ?: tr("Erro inesperado")))
     }
 
     // Datas SEMPRE no fuso do aparelho (o app web usava UTC e errava o dia depois das 21h no Brasil).
@@ -46,8 +47,8 @@ class NutritionRepository(private val client: ApiClient) {
     suspend fun popular(): Result<List<FoodDto>> = api { client.api.popularFoods() }.map { it.data.orEmpty() }
 
     suspend fun analyzeText(description: String): Result<AnalysisDto> =
-        api { client.api.analyzeText(AnalyzeTextRequest(description)) }.mapCatching { it.data ?: error("Resposta vazia da IA") }
+        api { client.api.analyzeText(AnalyzeTextRequest(description)) }.mapCatching { it.data ?: error(tr("Resposta vazia da IA")) }
 
     suspend fun analyzeImage(base64Jpeg: String): Result<AnalysisDto> =
-        api { client.api.analyzeImage(AnalyzeImageRequest(base64Jpeg, "image/jpeg")) }.mapCatching { it.data ?: error("Resposta vazia da IA") }
+        api { client.api.analyzeImage(AnalyzeImageRequest(base64Jpeg, "image/jpeg")) }.mapCatching { it.data ?: error(tr("Resposta vazia da IA")) }
 }

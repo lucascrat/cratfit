@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.onboarding
 
+import com.fitcrat.app.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
@@ -111,8 +112,8 @@ fun OnboardingScreen(onLogout: () -> Unit, vm: OnboardingViewModel = viewModel(f
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0x99000000)))))
             Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Passo ${ui.step.ordinal + 1} de ${OnboardingStep.entries.size}", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                TextButton(onClick = vm::skip, enabled = !ui.saving) { Text("Pular", color = Color.White) }
+                Text(tr("Passo {0} de {1}", ui.step.ordinal + 1, OnboardingStep.entries.size), color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                TextButton(onClick = vm::skip, enabled = !ui.saving) { Text(tr("Pular"), color = Color.White) }
             }
             StepBar(ui.step.ordinal, Modifier.align(Alignment.BottomCenter).padding(20.dp))
         }
@@ -147,14 +148,14 @@ fun OnboardingScreen(onLogout: () -> Unit, vm: OnboardingViewModel = viewModel(f
                     Surface(
                         onClick = vm::back, enabled = !ui.saving, shape = CircleShape,
                         color = MaterialTheme.colorScheme.surface, modifier = Modifier.height(56.dp).weight(1f),
-                    ) { Box(contentAlignment = Alignment.Center) { Text("Voltar", fontWeight = FontWeight.SemiBold) } }
+                    ) { Box(contentAlignment = Alignment.Center) { Text(tr("Voltar"), fontWeight = FontWeight.SemiBold) } }
                 }
                 Button(onClick = vm::next, enabled = ui.canAdvance && !ui.saving, modifier = Modifier.weight(2f).height(56.dp)) {
                     if (ui.saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
-                    else Text(if (ui.isLast) "Concluir" else "Continuar", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    else Text(if (ui.isLast) tr("Concluir") else tr("Continuar"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }
-            TextButton(onClick = onLogout, Modifier.fillMaxWidth()) { Text("Sair da conta", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(onClick = onLogout, Modifier.fillMaxWidth()) { Text(tr("Sair da conta"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -174,11 +175,11 @@ private fun StepBar(current: Int, modifier: Modifier) {
 private fun StepBody(step: OnboardingStep, d: OnboardingData, vm: OnboardingViewModel) {
     when (step) {
         OnboardingStep.Gender -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigChoice("Masculino", Icons.Filled.Male, d.male == true, Modifier.weight(1f)) { vm.edit { it.copy(male = true) } }
-            BigChoice("Feminino", Icons.Filled.Female, d.male == false, Modifier.weight(1f)) { vm.edit { it.copy(male = false) } }
+            BigChoice(tr("Masculino"), Icons.Filled.Male, d.male == true, Modifier.weight(1f)) { vm.edit { it.copy(male = true) } }
+            BigChoice(tr("Feminino"), Icons.Filled.Female, d.male == false, Modifier.weight(1f)) { vm.edit { it.copy(male = false) } }
         }
         OnboardingStep.Age -> NumberPicker(
-            value = d.age.toDoubleOrNull() ?: 25.0, unit = "anos", min = 10.0, max = 100.0, step = 1.0, decimals = 0,
+            value = d.age.toDoubleOrNull() ?: 25.0, unit = tr("anos"), min = 10.0, max = 100.0, step = 1.0, decimals = 0,
         ) { v -> vm.edit { it.copy(age = v.roundToInt().toString()) } }
         OnboardingStep.Weight -> NumberPicker(
             value = NutritionMath.parseDecimal(d.weight) ?: 75.0, unit = "kg", min = 30.0, max = 250.0, step = 0.5, decimals = 1,
@@ -188,18 +189,18 @@ private fun StepBody(step: OnboardingStep, d: OnboardingData, vm: OnboardingView
         ) { v -> vm.edit { it.copy(height = v.roundToInt().toString()) } }
         OnboardingStep.Level -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
-                Triple("beginner", "Iniciante", "Estou começando agora") to Photos.Runner,
-                Triple("intermediate", "Intermediário", "Treino há alguns meses") to Photos.Dumbbell,
-                Triple("advanced", "Avançado", "Treino há anos") to Photos.Barbell,
+                Triple("beginner", tr("Iniciante"), tr("Estou começando agora")) to Photos.Runner,
+                Triple("intermediate", tr("Intermediário"), tr("Treino há alguns meses")) to Photos.Dumbbell,
+                Triple("advanced", tr("Avançado"), tr("Treino há anos")) to Photos.Barbell,
             ).forEach { (info, photo) ->
                 PhotoChoice(info.second, info.third, photo, d.level == info.first) { vm.edit { it.copy(level = info.first) } }
             }
         }
         OnboardingStep.Goal -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(
-                Triple(FitnessGoal.WeightLoss, "Emagrecer", "Perder gordura com déficit calórico") to Photos.Runner,
-                Triple(FitnessGoal.MuscleGain, "Ganhar massa", "Mais força e músculo") to Photos.Barbell,
-                Triple(FitnessGoal.Maintenance, "Manter o peso", "Saúde e disposição") to Photos.Food,
+                Triple(FitnessGoal.WeightLoss, tr("Emagrecer"), tr("Perder gordura com déficit calórico")) to Photos.Runner,
+                Triple(FitnessGoal.MuscleGain, tr("Ganhar massa"), tr("Mais força e músculo")) to Photos.Barbell,
+                Triple(FitnessGoal.Maintenance, tr("Manter o peso"), tr("Saúde e disposição")) to Photos.Food,
             ).forEach { (info, photo) ->
                 PhotoChoice(info.second, info.third, photo, d.goal == info.first) { vm.edit { it.copy(goal = info.first) } }
             }
@@ -220,10 +221,10 @@ private fun StepBody(step: OnboardingStep, d: OnboardingData, vm: OnboardingView
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Text(
                         when {
-                            n <= 2 -> "Ótimo para começar e criar o hábito."
-                            n <= 4 -> "Equilíbrio ideal entre treino e descanso."
-                            n <= 5 -> "Rotina forte: capriche no sono e na alimentação."
-                            else -> "Ritmo de atleta: inclua dias leves para recuperar."
+                            n <= 2 -> tr("Ótimo para começar e criar o hábito.")
+                            n <= 4 -> tr("Equilíbrio ideal entre treino e descanso.")
+                            n <= 5 -> tr("Rotina forte: capriche no sono e na alimentação.")
+                            else -> tr("Ritmo de atleta: inclua dias leves para recuperar.")
                         },
                         Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
@@ -283,11 +284,11 @@ private fun NumberPicker(
     onChange: (Double) -> Unit,
 ) {
     fun set(v: Double) = onChange((Math.round(v / step) * step).coerceIn(min, max))
-    val text = if (decimals == 0) value.roundToInt().toString() else "%.${decimals}f".format(Locale("pt", "BR"), value)
+    val text = if (decimals == 0) value.roundToInt().toString() else "%.${decimals}f".format(com.fitcrat.app.i18n.I18n.locale, value)
 
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalIconButton(onClick = { set(value - step) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Filled.Remove, "Menos") }
+            FilledTonalIconButton(onClick = { set(value - step) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Filled.Remove, tr("Menos")) }
             Spacer(Modifier.width(20.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(text, fontSize = 64.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
@@ -295,7 +296,7 @@ private fun NumberPicker(
                 Text(unit, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 14.dp))
             }
             Spacer(Modifier.width(20.dp))
-            FilledTonalIconButton(onClick = { set(value + step) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Filled.Add, "Mais") }
+            FilledTonalIconButton(onClick = { set(value + step) }, modifier = Modifier.size(56.dp)) { Icon(Icons.Filled.Add, tr("Mais")) }
         }
         Spacer(Modifier.height(12.dp))
         Slider(

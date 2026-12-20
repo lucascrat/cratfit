@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.social
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -88,7 +89,6 @@ import com.fitcrat.app.data.FeedItemDto
 import com.fitcrat.app.data.PersonDto
 import com.fitcrat.app.nutrition.SocialMath
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 private val Green = Color(0xFF16A34A)
 private val Like = Color(0xFFEF4444)
@@ -111,7 +111,7 @@ fun typeIcon(type: String): ImageVector = when (type) {
     else -> Icons.AutoMirrored.Filled.DirectionsRun
 }
 
-fun distanceText(a: FeedItemDto) = a.distance_km?.takeIf { it > 0 }?.let { "%.2f km".format(Locale.US, it) }
+fun distanceText(a: FeedItemDto) = a.distance_km?.takeIf { it > 0 }?.let { "%.2f km".format(com.fitcrat.app.i18n.I18n.locale, it) }
 
 fun durationText(sec: Int): String {
     val h = sec / 3600; val m = (sec % 3600) / 60; val s = sec % 60
@@ -149,17 +149,17 @@ fun PostCard(
             Avatar(a.user_avatar_url, a.user_name, 40.dp, Modifier.clickable { a.user_id?.let(onOpenUser) }, ring = true)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f).clickable { a.user_id?.let(onOpenUser) }) {
-                Text(a.user_name ?: "Atleta", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(a.user_name ?: tr("Atleta"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${SocialMath.typeLabel(a.type)} • ${SocialMath.ago(a.created_at)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (onFollow != null && !a.author_followed && !isMine) {
-                TextButton(onClick = onFollow) { Text("Seguir", fontWeight = FontWeight.Bold, color = Green) }
+                TextButton(onClick = onFollow) { Text(tr("Seguir"), fontWeight = FontWeight.Bold, color = Green) }
             }
             if (isMine && onDelete != null) {
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Opções") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("Opções")) }
                     DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem(text = { Text("Tirar do feed") }, onClick = { menu = false; onDelete() })
+                        DropdownMenuItem(text = { Text(tr("Tirar do feed")) }, onClick = { menu = false; onDelete() })
                     }
                 }
             }
@@ -195,18 +195,18 @@ fun PostCard(
             IconButton(onClick = ::likeWithBounce) {
                 Icon(
                     if (a.liked_by_me) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    if (a.liked_by_me) "Descurtir" else "Curtir",
+                    if (a.liked_by_me) tr("Descurtir") else tr("Curtir"),
                     tint = if (a.liked_by_me) Like else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(28.dp).scale(heart.value),
                 )
             }
-            IconButton(onClick = onComments) { Icon(Icons.Filled.ChatBubbleOutline, "Comentar", Modifier.size(26.dp)) }
-            IconButton(onClick = onShare) { Icon(Icons.Filled.Share, "Compartilhar", Modifier.size(24.dp)) }
+            IconButton(onClick = onComments) { Icon(Icons.Filled.ChatBubbleOutline, tr("Comentar"), Modifier.size(26.dp)) }
+            IconButton(onClick = onShare) { Icon(Icons.Filled.Share, tr("Compartilhar"), Modifier.size(24.dp)) }
         }
         Column(Modifier.padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (a.likes > 0) Text(if (a.likes == 1) "1 curtida" else "${a.likes} curtidas", fontWeight = FontWeight.Bold)
+            if (a.likes > 0) Text(if (a.likes == 1) tr("1 curtida") else tr("{0} curtidas", a.likes), fontWeight = FontWeight.Bold)
             Text(buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(a.user_name ?: "Atleta") }
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(a.user_name ?: tr("Atleta")) }
                 append("  ")
                 append(a.title ?: SocialMath.typeLabel(a.type))
             })
@@ -222,12 +222,12 @@ fun PostCard(
                 )
                 if (onOpen != null) {
                     Spacer(Modifier.width(10.dp))
-                    Text("Ver atividade ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Ver atividade ›"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             if (a.comments > 0) {
                 Text(
-                    if (a.comments == 1) "Ver 1 comentário" else "Ver todos os ${a.comments} comentários",
+                    if (a.comments == 1) tr("Ver 1 comentário") else tr("Ver todos os {0} comentários", a.comments),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.clickable(onClick = onComments).padding(vertical = 2.dp),
                 )
@@ -289,8 +289,8 @@ fun PersonRow(p: PersonDto, isMe: Boolean, onOpen: () -> Unit, onFollow: () -> U
         Avatar(p.avatar_url, p.name, 48.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(p.name ?: "Atleta", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            p.followers_count?.toInt()?.let { Text(if (it == 1) "1 seguidor" else "$it seguidores", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(p.name ?: tr("Atleta"), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            p.followers_count?.toInt()?.let { Text(if (it == 1) tr("1 seguidor") else tr("{0} seguidores", it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         if (!isMe) FollowButton(p.is_following, onFollow, small = true)
     }
@@ -305,7 +305,7 @@ fun FollowButton(following: Boolean, onClick: () -> Unit, modifier: Modifier = M
         modifier = modifier,
     ) {
         Text(
-            if (following) "Seguindo" else "Seguir",
+            if (following) tr("Seguindo") else tr("Seguir"),
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = if (small) 16.dp else 24.dp, vertical = if (small) 7.dp else 10.dp),
         )
@@ -319,11 +319,11 @@ fun CommentsSheet(c: CommentsUi, onSend: (String) -> Unit, onClose: () -> Unit, 
     var text by rememberSaveable { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Color.White) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-            Text("Comentários", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text(tr("Comentários"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
             Box(Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp)) {
                 when {
                     c.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
-                    c.items.isEmpty() -> Text("Seja o primeiro a comentar. 💬", Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    c.items.isEmpty() -> Text(tr("Seja o primeiro a comentar. 💬"), Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
                         items(c.items, key = { it.id }) { m -> CommentRow(m, onOpenUser) }
                     }
@@ -332,11 +332,11 @@ fun CommentsSheet(c: CommentsUi, onSend: (String) -> Unit, onClose: () -> Unit, 
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     text, { text = it.take(500) }, Modifier.weight(1f),
-                    placeholder = { Text("Adicione um comentário…") }, maxLines = 3, shape = RoundedCornerShape(24.dp),
+                    placeholder = { Text(tr("Adicione um comentário…")) }, maxLines = 3, shape = RoundedCornerShape(24.dp),
                 )
                 IconButton(onClick = { onSend(text); text = "" }, enabled = text.isNotBlank() && !c.sending) {
                     if (c.sending) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.AutoMirrored.Filled.Send, "Enviar", tint = Green)
+                    else Icon(Icons.AutoMirrored.Filled.Send, tr("Enviar"), tint = Green)
                 }
             }
         }
@@ -352,7 +352,7 @@ private fun CommentRow(m: CommentDto, onOpenUser: (String) -> Unit) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.users?.name ?: "Atleta") }
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.users?.name ?: tr("Atleta")) }
                 withStyle(SpanStyle(color = Color(0xFF5C6F63), fontSize = 12.sp)) { append("  " + SocialMath.ago(m.created_at)) }
             })
             Text(m.content)

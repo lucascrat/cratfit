@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.run
 
+import com.fitcrat.app.i18n.tr
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -104,7 +105,6 @@ import com.fitcrat.app.ui.theme.Photos
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -127,8 +127,8 @@ import com.fitcrat.app.video.VideoExport
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val EFFORTS = listOf(
-    1 to "😌 Muito leve", 2 to "🙂 Leve", 3 to "😐 Moderado", 4 to "😤 Intenso", 5 to "🔥 Máximo",
+private val EFFORTS get() = listOf(
+    1 to tr("😌 Muito leve"), 2 to tr("🙂 Leve"), 3 to tr("😐 Moderado"), 4 to tr("😤 Intenso"), 5 to tr("🔥 Máximo"),
 )
 private val Dark = Color(0xFF14231A)
 private val Warn = Color(0xFFF59E0B)
@@ -148,7 +148,7 @@ fun RunScreen(onOpenProgress: (String) -> Unit = {}, onOpenActivity: (String) ->
     // Treino escolhido com outra atividade aberta: avisa em vez de começar sozinho depois.
     val armed by vm.armed.collectAsStateWithLifecycle()
     LaunchedEffect(armed?.id, state.phase) {
-        if (armed != null && state.phase != RunPhase.Idle) { vm.disarm(); vm.showMessage("Termine a atividade aberta antes de começar o treino.") }
+        if (armed != null && state.phase != RunPhase.Idle) { vm.disarm(); vm.showMessage(tr("Termine a atividade aberta antes de começar o treino.")) }
     }
 
     // Mantém a tela acesa enquanto grava.
@@ -214,7 +214,7 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         if (res[Manifest.permission.ACCESS_FINE_LOCATION] == true) vm.start()
-        else { vm.disarm(); vm.showMessage("Precisamos da localização precisa para gravar sua atividade.") }
+        else { vm.disarm(); vm.showMessage(tr("Precisamos da localização precisa para gravar sua atividade.")) }
     }
     // veio do Treinador com um treino escolhido: começa direto
     val armed by vm.armed.collectAsStateWithLifecycle()
@@ -228,8 +228,8 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
         item {
             HeroImage(Photos.Shoes, height = 170.dp) {
                 Column(Modifier.align(Alignment.BottomStart).padding(20.dp)) {
-                    Text("Gravar", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
-                    Text("Nova atividade", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(tr("Gravar"), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
+                    Text(tr("Nova atividade"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
                 }
                 // atalho para o feed da comunidade (onde as atividades postadas aparecem)
                 Surface(
@@ -239,7 +239,7 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Groups, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Feed", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(tr("Feed"), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -261,9 +261,9 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    ToggleRow("Pausa automática", "Para o relógio quando você para", autoPause, vm::setAutoPause)
+                    ToggleRow(tr("Pausa automática"), tr("Para o relógio quando você para"), autoPause, vm::setAutoPause)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                    ToggleRow("Avisos de voz", "Tempo e ritmo a cada km", voice, vm::setVoice)
+                    ToggleRow(tr("Avisos de voz"), tr("Tempo e ritmo a cada km"), voice, vm::setVoice)
                 }
             }
         }
@@ -279,14 +279,14 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
                     modifier = Modifier.size(120.dp).shadow(12.dp, CircleShape),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text("INICIAR", color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
+                        Text(tr("INICIAR"), color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
                     }
                 }
             }
             if (pending > 0) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "$pending atividade(s) aguardando envio (sem internet).",
+                    tr("{0} atividade(s) aguardando envio (sem internet).", pending),
                     color = Warn, style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
@@ -299,14 +299,14 @@ private fun IdleContent(vm: RunViewModel, onOpenProgress: (String) -> Unit, onOp
 
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Histórico", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(tr("Histórico"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else TextButton(onClick = vm::refresh) { Text("Atualizar") }
+                else TextButton(onClick = vm::refresh) { Text(tr("Atualizar")) }
             }
         }
         val runs = history.filter { it.type != "gym" }
         if (runs.isEmpty() && !loading) {
-            item { Text("Nenhuma atividade ainda. Bora começar!", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(tr("Nenhuma atividade ainda. Bora começar!"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         itemsIndexed(runs, key = { _, r -> r.id }) { i, r ->
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -339,7 +339,7 @@ private fun LastVideoCard(title: String, onMake: () -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Crie o vídeo da sua atividade", fontWeight = FontWeight.Bold)
+                Text(tr("Crie o vídeo da sua atividade"), fontWeight = FontWeight.Bold)
                 Text(title, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
             }
             Icon(Icons.Filled.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
@@ -374,13 +374,13 @@ private fun PostOfferSheet(vm: RunViewModel) {
                 com.fitcrat.app.ui.components.AiMascot(size = 64.dp, mood = com.fitcrat.app.ui.components.MascotMood.Happy)
                 Spacer(Modifier.width(8.dp))
                 Column {
-                    Text("Mandou bem! 🎉", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                    Text("Quer postar no feed da comunidade?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Mandou bem! 🎉"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                    Text(tr("Quer postar no feed da comunidade?"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Box(Modifier.fillMaxWidth().aspectRatio(4f / 5f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
                 val b = preview
-                if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), "Prévia do post", Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), tr("Prévia do post"), Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 else CircularProgressIndicator()
             }
             com.fitcrat.app.ui.components.PhotoPickerRow(
@@ -389,16 +389,16 @@ private fun PostOfferSheet(vm: RunViewModel) {
             )
             OutlinedTextField(
                 caption, { caption = it.take(500) }, Modifier.fillMaxWidth(),
-                placeholder = { Text("Escreva uma legenda… (opcional)") }, minLines = 2, shape = RoundedCornerShape(16.dp),
+                placeholder = { Text(tr("Escreva uma legenda… (opcional)")) }, minLines = 2, shape = RoundedCornerShape(16.dp),
             )
             Button(
                 onClick = { vm.publish(caption, preview, photos) }, enabled = !o.posting,
                 modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(18.dp),
             ) {
                 if (o.posting) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.dp)
-                else Text("Postar no feed", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                else Text(tr("Postar no feed"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             }
-            TextButton(onClick = vm::dismissPost, enabled = !o.posting, modifier = Modifier.fillMaxWidth()) { Text("Agora não") }
+            TextButton(onClick = vm::dismissPost, enabled = !o.posting, modifier = Modifier.fillMaxWidth()) { Text(tr("Agora não")) }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -415,21 +415,21 @@ private fun VideoDialogs(vm: RunViewModel) {
         AlertDialog(
             onDismissRequest = {},
             icon = { Icon(Icons.Filled.Movie, null, tint = MaterialTheme.colorScheme.primary) },
-            title = { Text("Criando seu vídeo") },
+            title = { Text(tr("Criando seu vídeo")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape))
-                    Text("${(p * 100).toInt()}% • desenhando a rota e as parciais")
+                    Text(tr("{0}% • desenhando a rota e as parciais", (p * 100).toInt()))
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = vm::cancelVideo) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = vm::cancelVideo) { Text(tr("Cancelar")) } },
         )
     }
     v.error?.let { msg ->
         AlertDialog(
             onDismissRequest = vm::closeVideo,
-            title = { Text("Vídeo não criado") },
+            title = { Text(tr("Vídeo não criado")) },
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = vm::closeVideo) { Text("OK") } },
         )
@@ -444,8 +444,8 @@ private fun SplitPicker(value: Int, onChange: (Int) -> Unit) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Parciais a cada", fontWeight = FontWeight.SemiBold)
-                    Text("Use 100-400 m para treino de tiro", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr("Parciais a cada"), fontWeight = FontWeight.SemiBold)
+                    Text(tr("Use 100-400 m para treino de tiro"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(RunMath.formatSplitDistance(value), fontSize = 26.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
             }
@@ -488,10 +488,10 @@ private fun RecordsCelebration(list: List<NewRecord>, onClose: () -> Unit) {
                 Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFF2A900), modifier = Modifier.size(30.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    if (list.size == 1) "Novo recorde pessoal!" else "${list.size} recordes pessoais!",
+                    if (list.size == 1) tr("Novo recorde pessoal!") else tr("{0} recordes pessoais!", list.size),
                     fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Fechar") }
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr("Fechar")) }
             }
             list.forEach { r ->
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -509,18 +509,18 @@ private fun RecordsSection(type: String, r: TypeRecords?) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.EmojiEvents, null, tint = Color(0xFFF2A900))
             Spacer(Modifier.width(8.dp))
-            Text("Melhores marcas • ${RunViewModel.typeLabel(type)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Melhores marcas • {0}", RunViewModel.typeLabel(type)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         val tiles = buildList {
             RecordsMath.effortsFor(type).forEach { e ->
                 add(e.label to (r?.efforts?.get(e.name)?.let { RunMath.formatDuration(it.toLong()) } ?: "—"))
             }
-            add("Maior distância" to (r?.longestM?.takeIf { it > 0 }?.let { "%.2f km".format(Locale.US, it / 1000) } ?: "—"))
-            add("Maior duração" to (r?.longestSec?.takeIf { it > 0 }?.let { RunMath.formatDuration(it) } ?: "—"))
+            add(tr("Maior distância") to (r?.longestM?.takeIf { it > 0 }?.let { "%.2f km".format(com.fitcrat.app.i18n.I18n.locale, it / 1000) } ?: "—"))
+            add(tr("Maior duração") to (r?.longestSec?.takeIf { it > 0 }?.let { RunMath.formatDuration(it) } ?: "—"))
             if (isCycling(type)) {
-                add("Maior subida" to (r?.mostElevationM?.takeIf { it > 0 }?.let { "%.0f m".format(it) } ?: "—"))
+                add(tr("Maior subida") to (r?.mostElevationM?.takeIf { it > 0 }?.let { "%.0f m".format(it) } ?: "—"))
             } else {
-                add("Ritmo médio" to (r?.fastestPaceSecPerKm?.let { "${RunMath.formatPace(it)} /km" } ?: "—"))
+                add(tr("Ritmo médio") to (r?.fastestPaceSecPerKm?.let { "${RunMath.formatPace(it)} /km" } ?: "—"))
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -539,7 +539,7 @@ private fun RecordsSection(type: String, r: TypeRecords?) {
         }
         if (r?.efforts.isNullOrEmpty() && RecordsMath.effortsFor(type).isNotEmpty()) {
             Text(
-                "Seus melhores tempos em 400 m, 1 km, milha, 5 km e 10 km aparecem depois que você grava atividades.",
+                tr("Seus melhores tempos em 400 m, 1 km, milha, 5 km e 10 km aparecem depois que você grava atividades."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -560,12 +560,12 @@ private fun HistoryItem(a: ActivityDto, onClick: () -> Unit) {
                 Text(formatDate(a.created_at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    MiniStat("Distância", "%.2f km".format(Locale.US, a.distanceKm))
-                    MiniStat("Tempo", RunMath.formatDuration(a.duration_seconds.toLong()))
+                    MiniStat(tr("Distância"), "%.2f km".format(com.fitcrat.app.i18n.I18n.locale, a.distanceKm))
+                    MiniStat(tr("Tempo"), RunMath.formatDuration(a.duration_seconds.toLong()))
                     if (isCycling(a.type)) {
                         val kmh = if (a.duration_seconds > 0) a.distanceKm / a.duration_seconds * 3600 else 0.0
-                        MiniStat("Velocidade", "%.1f km/h".format(Locale.US, kmh))
-                    } else MiniStat("Ritmo", a.pace ?: "--:--")
+                        MiniStat(tr("Velocidade"), "%.1f km/h".format(com.fitcrat.app.i18n.I18n.locale, kmh))
+                    } else MiniStat(tr("Ritmo"), a.pace ?: "--:--")
                 }
             }
         }
@@ -606,7 +606,7 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
             AnimatedVisibility(paused || s.autoPaused, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
                 Surface(shape = RoundedCornerShape(14.dp), color = Warn, contentColor = Color.White, shadowElevation = 6.dp) {
                     Text(
-                        if (paused) "PAUSADO" else "PAUSA AUTOMÁTICA • ande para continuar",
+                        if (paused) tr("PAUSADO") else tr("PAUSA AUTOMÁTICA • ande para continuar"),
                         Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
                     )
@@ -624,29 +624,29 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp)) {
                 Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
                 Spacer(Modifier.height(10.dp))
-                Text("Tempo", Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Tempo"), Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     RunMath.formatDuration(s.elapsedSec), Modifier.fillMaxWidth(),
                     textAlign = TextAlign.Center, fontSize = 52.sp, fontWeight = FontWeight.Black, color = Dark,
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    BigMetric("Distância (km)", "%.2f".format(Locale.US, s.distanceM / 1000), Modifier.weight(1f))
-                    if (cycling) BigMetric("Velocidade (km/h)", RunMath.formatSpeedKmh(s.currentSpeedKmh), Modifier.weight(1f))
-                    else BigMetric("Ritmo atual (/km)", RunMath.formatPace(s.currentPaceSecPerKm), Modifier.weight(1f))
+                    BigMetric(tr("Distância (km)"), "%.2f".format(com.fitcrat.app.i18n.I18n.locale, s.distanceM / 1000), Modifier.weight(1f))
+                    if (cycling) BigMetric(tr("Velocidade (km/h)"), RunMath.formatSpeedKmh(s.currentSpeedKmh), Modifier.weight(1f))
+                    else BigMetric(tr("Ritmo atual (/km)"), RunMath.formatPace(s.currentPaceSecPerKm), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    if (cycling) SmallMetric("Média", "${RunMath.formatSpeedKmh(s.averageSpeedKmh)} km/h", Modifier.weight(1f))
-                    else SmallMetric("Ritmo médio", RunMath.formatPace(s.averagePaceSecPerKm), Modifier.weight(1f))
-                    SmallMetric("Kcal", s.calories.toString(), Modifier.weight(1f))
-                    SmallMetric("Subida", "%.0f m".format(s.elevationGainM), Modifier.weight(1f))
-                    SmallMetric("Vel. máx", RunMath.formatSpeedKmh(s.maxSpeedKmh), Modifier.weight(1f))
+                    if (cycling) SmallMetric(tr("Média"), "${RunMath.formatSpeedKmh(s.averageSpeedKmh)} km/h", Modifier.weight(1f))
+                    else SmallMetric(tr("Ritmo médio"), RunMath.formatPace(s.averagePaceSecPerKm), Modifier.weight(1f))
+                    SmallMetric(tr("Kcal"), s.calories.toString(), Modifier.weight(1f))
+                    SmallMetric(tr("Subida"), "%.0f m".format(s.elevationGainM), Modifier.weight(1f))
+                    SmallMetric(tr("Vel. máx"), RunMath.formatSpeedKmh(s.maxSpeedKmh), Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(12.dp))
                 // recuperada depois de o app fechar: a permissão "só desta vez" já não vale
                 val resumeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-                    if (ok) vm.resume() else vm.showMessage("Precisamos da localização precisa para continuar gravando.")
+                    if (ok) vm.resume() else vm.showMessage(tr("Precisamos da localização precisa para continuar gravando."))
                 }
                 CurrentKm(s)
                 Spacer(Modifier.height(16.dp))
@@ -663,10 +663,10 @@ private fun ActiveContent(s: RunState, vm: RunViewModel) {
     if (confirmFinish) {
         AlertDialog(
             onDismissRequest = { confirmFinish = false },
-            title = { Text("Finalizar atividade?") },
-            text = { Text("Você poderá revisar e salvar em seguida.") },
-            confirmButton = { TextButton(onClick = { confirmFinish = false; vm.finish() }) { Text("Finalizar") } },
-            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text("Continuar") } },
+            title = { Text(tr("Finalizar atividade?")) },
+            text = { Text(tr("Você poderá revisar e salvar em seguida.")) },
+            confirmButton = { TextButton(onClick = { confirmFinish = false; vm.finish() }) { Text(tr("Finalizar")) } },
+            dismissButton = { TextButton(onClick = { confirmFinish = false }) { Text(tr("Continuar")) } },
         )
     }
 }
@@ -683,28 +683,28 @@ private fun GuideCard(g: com.fitcrat.app.run.coach.GuideState, s: RunState, onSk
     Surface(shape = RoundedCornerShape(20.dp), color = color, contentColor = Color.White, shadowElevation = 8.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (step == null) {
-                Text("Treino concluído! 🎉", fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
-                Text("Pause e finalize para salvar no seu plano.")
+                Text(tr("Treino concluído! 🎉"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge)
+                Text(tr("Pause e finalize para salvar no seu plano."))
                 return@Column
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        com.fitcrat.app.run.coach.CoachText.name(step, g.session.type) + if ((step.reps ?: 1) > 1) " ${step.rep} de ${step.reps}" else "",
+                        com.fitcrat.app.run.coach.CoachText.name(step, g.session.type) + if ((step.reps ?: 1) > 1) tr(" {0} de {1}", step.rep, step.reps) else "",
                         fontWeight = FontWeight.Bold,
                     )
                     Text(g.remaining(s), fontSize = 34.sp, fontWeight = FontWeight.Black)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    com.fitcrat.app.run.coach.CoachText.paceRange(step)?.let { Text("Alvo: $it", fontWeight = FontWeight.SemiBold) }
-                    g.stepPace(s)?.let { Text("Agora: ${RunMath.formatPace(it)} /km") }
-                    TextButton(onClick = onSkip) { Text("Pular etapa", color = Color.White) }
+                    com.fitcrat.app.run.coach.CoachText.paceRange(step)?.let { Text(tr("Alvo: {0}", it), fontWeight = FontWeight.SemiBold) }
+                    g.stepPace(s)?.let { Text(tr("Agora: {0} /km", RunMath.formatPace(it))) }
+                    TextButton(onClick = onSkip) { Text(tr("Pular etapa"), color = Color.White) }
                 }
             }
             LinearProgressIndicator(progress = { g.progress(s) }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), color = Color.White, trackColor = Color.White.copy(alpha = 0.3f))
             g.next?.let {
                 Spacer(Modifier.height(6.dp))
-                Text("Depois: ${com.fitcrat.app.run.coach.CoachText.name(it, g.session.type).lowercase()} • ${com.fitcrat.app.run.coach.CoachText.length(it)}", style = MaterialTheme.typography.bodySmall)
+                Text(tr("Depois: {0} • {1}", com.fitcrat.app.run.coach.CoachText.name(it, g.session.type).lowercase(), com.fitcrat.app.run.coach.CoachText.length(it)), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -720,10 +720,10 @@ private fun Pill(content: @Composable () -> Unit) {
 @Composable
 private fun GpsPill(accuracy: Float?) {
     val (text, color) = when {
-        accuracy == null -> "Buscando GPS" to MaterialTheme.colorScheme.onSurfaceVariant
-        accuracy <= 15f -> "GPS ótimo" to MaterialTheme.colorScheme.primary
-        accuracy <= 40f -> "GPS bom" to Warn
-        else -> "GPS fraco" to Stop
+        accuracy == null -> tr("Buscando GPS") to MaterialTheme.colorScheme.onSurfaceVariant
+        accuracy <= 15f -> tr("GPS ótimo") to MaterialTheme.colorScheme.primary
+        accuracy <= 40f -> tr("GPS bom") to Warn
+        else -> tr("GPS fraco") to Stop
     }
     Pill {
         Icon(Icons.Filled.GpsFixed, null, Modifier.size(16.dp), tint = color)
@@ -756,7 +756,7 @@ private fun CurrentKm(s: RunState) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row {
-                Text(if (km) "Km ${s.splits.size + 1}" else "Parcial ${s.splits.size + 1} • ${RunMath.formatSplitDistance(s.splitDistanceM)}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(if (km) tr("Km {0}", s.splits.size + 1) else tr("Parcial {0} • {1}", s.splits.size + 1, RunMath.formatSplitDistance(s.splitDistanceM)), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${s.currentSplitM.toInt()} m • ${RunMath.formatDuration(s.currentSplitSec)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(6.dp))
@@ -767,8 +767,8 @@ private fun CurrentKm(s: RunState) {
             s.splits.lastOrNull()?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (km) "Km ${s.splits.size} em ${RunMath.formatPace(it)}"
-                    else "Parcial ${s.splits.size}: ${RunMath.formatSplitTime(it)} (${RunMath.formatPace(RunMath.splitPace(it, s.splitDistanceM))}/km)",
+                    if (km) tr("Km {0} em {1}", s.splits.size, RunMath.formatPace(it))
+                    else tr("Parcial {0}: {1} ({2}/km)", s.splits.size, RunMath.formatSplitTime(it), RunMath.formatPace(RunMath.splitPace(it, s.splitDistanceM))),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -787,10 +787,10 @@ private fun Controls(paused: Boolean, onPause: () -> Unit, onResume: () -> Unit,
     ) { isPaused ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             if (!isPaused) {
-                RoundButton(Icons.Filled.Pause, "Pausar", Dark, 84.dp, onPause)
+                RoundButton(Icons.Filled.Pause, tr("Pausar"), Dark, 84.dp, onPause)
             } else {
-                RoundButton(Icons.Filled.PlayArrow, "Retomar", MaterialTheme.colorScheme.primary, 84.dp, onResume)
-                RoundButton(Icons.Filled.Stop, "Finalizar", Stop, 84.dp, onFinish)
+                RoundButton(Icons.Filled.PlayArrow, tr("Retomar"), MaterialTheme.colorScheme.primary, 84.dp, onResume)
+                RoundButton(Icons.Filled.Stop, tr("Finalizar"), Stop, 84.dp, onFinish)
             }
         }
     }
@@ -835,7 +835,7 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
                 Pill {
                     Icon(typeIcon(s.type), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(6.dp))
-                    Text("Resumo da atividade", fontWeight = FontWeight.Bold)
+                    Text(tr("Resumo da atividade"), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -843,17 +843,17 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // ---- métricas em cartões
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("Distância", "%.2f km".format(Locale.US, s.distanceM / 1000), Modifier.weight(1f), highlight = true)
-                MetricCard("Tempo", RunMath.formatDuration(s.elapsedSec), Modifier.weight(1f), highlight = true)
+                MetricCard(tr("Distância"), "%.2f km".format(com.fitcrat.app.i18n.I18n.locale, s.distanceM / 1000), Modifier.weight(1f), highlight = true)
+                MetricCard(tr("Tempo"), RunMath.formatDuration(s.elapsedSec), Modifier.weight(1f), highlight = true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (cycling) MetricCard("Vel. média", "${RunMath.formatSpeedKmh(s.averageSpeedKmh)} km/h", Modifier.weight(1f))
-                else MetricCard("Ritmo médio", "${RunMath.formatPace(s.averagePaceSecPerKm)} /km", Modifier.weight(1f))
-                MetricCard("Vel. máx", "${RunMath.formatSpeedKmh(s.maxSpeedKmh)} km/h", Modifier.weight(1f))
+                if (cycling) MetricCard(tr("Vel. média"), "${RunMath.formatSpeedKmh(s.averageSpeedKmh)} km/h", Modifier.weight(1f))
+                else MetricCard(tr("Ritmo médio"), "${RunMath.formatPace(s.averagePaceSecPerKm)} /km", Modifier.weight(1f))
+                MetricCard(tr("Vel. máx"), "${RunMath.formatSpeedKmh(s.maxSpeedKmh)} km/h", Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("Calorias", "${s.calories} kcal", Modifier.weight(1f))
-                MetricCard("Subida", "%.0f m".format(s.elevationGainM), Modifier.weight(1f))
+                MetricCard(tr("Calorias"), "${s.calories} kcal", Modifier.weight(1f))
+                MetricCard(tr("Subida"), "%.0f m".format(s.elevationGainM), Modifier.weight(1f))
             }
 
             // vídeo estilo Relive
@@ -875,9 +875,9 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
                     Icon(Icons.Filled.Movie, null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Criar vídeo da atividade", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Criar vídeo da atividade"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (s.route.size >= 2) "Rota animada com as parciais • WhatsApp ou galeria" else "Rota curta demais para o vídeo",
+                            if (s.route.size >= 2) tr("Rota animada com as parciais • WhatsApp ou galeria") else tr("Rota curta demais para o vídeo"),
                             style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f),
                         )
                     }
@@ -890,7 +890,7 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
             if (summary.efforts.isNotEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Melhores esforços", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(tr("Melhores esforços"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Effort.entries.forEach { e ->
                             summary.efforts[e]?.let { sec ->
                                 Row {
@@ -903,13 +903,13 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
                 }
             }
 
-            Text("Detalhes", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Detalhes"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             OutlinedTextField(
                 value = title, onValueChange = { title = it.take(200) },
-                label = { Text("Título") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text(tr("Título")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
 
-            Text("Como foi o esforço?", fontWeight = FontWeight.Bold)
+            Text(tr("Como foi o esforço?"), fontWeight = FontWeight.Bold)
             EFFORTS.chunked(3).forEach { rowItems ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     rowItems.forEach { (level, label) ->
@@ -924,7 +924,7 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
 
             OutlinedTextField(
                 value = notes, onValueChange = { notes = it.take(1000) },
-                label = { Text("Notas (opcional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2,
+                label = { Text(tr("Notas (opcional)")) }, modifier = Modifier.fillMaxWidth(), minLines = 2,
             )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -933,7 +933,7 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
             }
 
             if (s.distanceM < 50) {
-                Text("Distância muito curta (menos de 50 m). Você pode descartar esta atividade.", color = Warn)
+                Text(tr("Distância muito curta (menos de 50 m). Você pode descartar esta atividade."), color = Warn)
             }
 
             Button(
@@ -945,10 +945,10 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
                 modifier = Modifier.fillMaxWidth().height(58.dp),
             ) {
                 if (saving) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = Color.White)
-                else Text("Salvar atividade", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                else Text(tr("Salvar atividade"), fontWeight = FontWeight.Bold, fontSize = 17.sp)
             }
             TextButton(onClick = { confirmDiscard = true }, enabled = !saving, modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-                Text("Descartar", color = Stop)
+                Text(tr("Descartar"), color = Stop)
             }
         }
     }
@@ -956,10 +956,10 @@ private fun ReviewContent(s: RunState, vm: RunViewModel) {
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Descartar atividade?") },
-            text = { Text("Os dados desta atividade serão perdidos e não poderão ser recuperados.") },
-            confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard() }) { Text("Descartar", color = Stop) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Voltar") } },
+            title = { Text(tr("Descartar atividade?")) },
+            text = { Text(tr("Os dados desta atividade serão perdidos e não poderão ser recuperados.")) },
+            confirmButton = { TextButton(onClick = { confirmDiscard = false; vm.discard() }) { Text(tr("Descartar"), color = Stop) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(tr("Voltar")) } },
         )
     }
 }
@@ -984,13 +984,13 @@ private fun SplitsChart(splits: List<Int>, splitM: Int, cycling: Boolean) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Parciais", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Text("a cada ${RunMath.formatSplitDistance(splitM)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                Text(tr("Parciais"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(tr("a cada {0}", RunMath.formatSplitDistance(splitM)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
             }
             if (splits.size > 1) {
                 val avg = splits.average()
                 Text(
-                    "Mais rápida: ${RunMath.formatSplitTime(fastest)} • média ${RunMath.formatSplitTime(avg.toInt())} • mais lenta: ${RunMath.formatSplitTime(slowest)}",
+                    tr("Mais rápida: {0} • média {1} • mais lenta: {2}", RunMath.formatSplitTime(fastest), RunMath.formatSplitTime(avg.toInt()), RunMath.formatSplitTime(slowest)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1024,5 +1024,5 @@ private fun SplitsChart(splits: List<Int>, splitM: Int, cycling: Boolean) {
 
 private fun formatDate(iso: String?): String = runCatching {
     OffsetDateTime.parse(iso).atZoneSameInstant(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm"))
+        .format(DateTimeFormatter.ofPattern(tr("dd/MM/yyyy • HH:mm")))
 }.getOrDefault("")

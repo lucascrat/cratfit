@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.nutrition
 
+import com.fitcrat.app.i18n.tr
 import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
@@ -190,9 +191,9 @@ class NutritionViewModel(
                 ),
             )
             when (result) {
-                is SaveResult.Sent -> { _message.value = "$label adicionado"; onDone(); load() }
-                SaveResult.Queued -> { _message.value = "Sem internet: será enviado depois"; onDone() }
-                is SaveResult.Failed -> _message.value = "Não foi possível adicionar: ${result.message}"
+                is SaveResult.Sent -> { _message.value = tr("{0} adicionado", label); onDone(); load() }
+                SaveResult.Queued -> { _message.value = tr("Sem internet: será enviado depois"); onDone() }
+                is SaveResult.Failed -> _message.value = tr("Não foi possível adicionar: {0}", result.message)
             }
             _saving.value = false
         }
@@ -210,7 +211,7 @@ class NutritionViewModel(
         waterJob?.cancel()
         waterJob = viewModelScope.launch {
             delay(500)
-            repo.saveWater(value, day).onFailure { _message.value = "Não foi possível salvar a água: ${it.message}" }
+            repo.saveWater(value, day).onFailure { _message.value = tr("Não foi possível salvar a água: {0}", it.message) }
         }
     }
 
@@ -239,7 +240,7 @@ class NutritionViewModel(
             _ai.value = AiUi(loading = true)
             repo.analyzeText(description.trim())
                 .onSuccess { _ai.value = AiUi(result = it); narrate(it) }
-                .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise") }
+                .onFailure { _ai.value = AiUi(error = it.message ?: tr("Falha na análise")) }
         }
     }
 
@@ -249,7 +250,7 @@ class NutritionViewModel(
             _ai.value = AiUi(loading = true, photo = uri)
             val b64 = withContext(Dispatchers.IO) { ImageEncoder.toBase64Jpeg(appContext, uri) }
             if (b64 == null) {
-                _ai.value = AiUi(error = "Não foi possível ler a foto.")
+                _ai.value = AiUi(error = tr("Não foi possível ler a foto."))
                 return@launch
             }
             photoUpload?.cancel()
@@ -259,7 +260,7 @@ class NutritionViewModel(
             }
             repo.analyzeImage(b64)
                 .onSuccess { _ai.value = AiUi(result = it, photo = uri); narrate(it) }
-                .onFailure { _ai.value = AiUi(error = it.message ?: "Falha na análise", photo = uri) }
+                .onFailure { _ai.value = AiUi(error = it.message ?: tr("Falha na análise"), photo = uri) }
         }
     }
 
@@ -281,14 +282,14 @@ class NutritionViewModel(
     // ---- adicionar / remover ----
     fun addFood(mealName: String, food: FoodDto, portions: Double, onDone: () -> Unit) {
         fun scaled(v: Double?) = Math.round((v ?: 0.0) * portions * 10) / 10.0
-        val label = food.serving_desc ?: "porção"
+        val label = food.serving_desc ?: tr("porção")
         val item = MealItemRequest(
             name = food.name,
             calories = ((food.calories ?: 0.0) * portions).roundToInt(),
             protein = scaled(food.protein_g),
             carbs = scaled(food.carbs_g),
             fats = scaled(food.fats_g),
-            portion = if (portions == 1.0) label else "${formatPortions(portions)}x $label",
+            portion = if (portions == 1.0) label else tr("{0}x {1}", formatPortions(portions), label),
             fiber = food.fiber_g?.let { scaled(it) },
             food_id = food.id,
         )
@@ -296,7 +297,7 @@ class NutritionViewModel(
     }
 
     fun addManual(mealName: String, name: String, kcal: Int, protein: Double, carbs: Double, fats: Double, onDone: () -> Unit) {
-        log(mealName, listOf(MealItemRequest(name.trim(), kcal, protein, carbs, fats, portion = "1 porção")), onDone)
+        log(mealName, listOf(MealItemRequest(name.trim(), kcal, protein, carbs, fats, portion = tr("1 porção"))), onDone)
     }
 
     private fun log(mealName: String, items: List<MealItemRequest>, onDone: () -> Unit) {
@@ -305,8 +306,8 @@ class NutritionViewModel(
         viewModelScope.launch {
             _saving.value = true
             repo.logMeal(mealName, items, day)
-                .onSuccess { _message.value = if (items.size == 1) "${items[0].name} adicionado em $mealName" else "${items.size} itens adicionados em $mealName"; onDone(); load() }
-                .onFailure { _message.value = "Não foi possível adicionar: ${it.message}" }
+                .onSuccess { _message.value = if (items.size == 1) tr("{0} adicionado em {1}", items[0].name, tr(mealName)) else tr("{0} itens adicionados em {1}", items.size, tr(mealName)); onDone(); load() }
+                .onFailure { _message.value = tr("Não foi possível adicionar: {0}", it.message) }
             _saving.value = false
         }
     }
@@ -315,7 +316,7 @@ class NutritionViewModel(
         viewModelScope.launch {
             repo.deleteItem(id)
                 .onSuccess { load() }
-                .onFailure { _message.value = "Não foi possível remover: ${it.message}" }
+                .onFailure { _message.value = tr("Não foi possível remover: {0}", it.message) }
         }
     }
 
@@ -323,8 +324,8 @@ class NutritionViewModel(
         viewModelScope.launch {
             _saving.value = true
             repo.saveGoals(GoalsRequest(g.calories, g.protein.toDouble(), g.carbs.toDouble(), g.fats.toDouble(), g.waterMl))
-                .onSuccess { _ui.update { it.copy(goals = g, goalsSaved = true) }; _message.value = "Metas salvas"; onDone() }
-                .onFailure { _message.value = "Não foi possível salvar as metas: ${it.message}" }
+                .onSuccess { _ui.update { it.copy(goals = g, goalsSaved = true) }; _message.value = tr("Metas salvas"); onDone() }
+                .onFailure { _message.value = tr("Não foi possível salvar as metas: {0}", it.message) }
             _saving.value = false
         }
     }

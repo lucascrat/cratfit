@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.nutrition
 
+import com.fitcrat.app.i18n.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,10 +53,10 @@ import com.fitcrat.app.nutrition.NutritionMath
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val CATEGORY_LABELS = mapOf(
-    "grains" to "Cereais", "proteins" to "Proteínas", "dairy" to "Laticínios", "fruits" to "Frutas",
-    "vegetables" to "Verduras", "fats" to "Gorduras", "beverages" to "Bebidas", "sweets" to "Doces",
-    "prepared" to "Preparações", "fast_food" to "Fast food",
+private val CATEGORY_LABELS get() = mapOf(
+    "grains" to tr("Cereais"), "proteins" to tr("Proteínas"), "dairy" to tr("Laticínios"), "fruits" to tr("Frutas"),
+    "vegetables" to tr("Verduras"), "fats" to tr("Gorduras"), "beverages" to tr("Bebidas"), "sweets" to tr("Doces"),
+    "prepared" to tr("Preparações"), "fast_food" to tr("Fast food"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,11 +82,11 @@ fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> U
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().imePadding().heightIn(max = 640.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Adicionar alimento", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tr("Adicionar alimento"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(NutritionMath.MEAL_ORDER) { name ->
-                    FilterChip(selected = meal == name, onClick = { meal = name }, label = { Text(name) })
+                    FilterChip(selected = meal == name, onClick = { meal = name }, label = { Text(tr(name)) })
                 }
             }
 
@@ -101,11 +102,11 @@ fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> U
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = mode == "ai", onClick = { mode = "ai" },
-                        label = { Text("Foto com IA", fontWeight = FontWeight.Bold) },
+                        label = { Text(tr("Foto com IA"), fontWeight = FontWeight.Bold) },
                         leadingIcon = { Icon(Icons.Filled.PhotoCamera, null, Modifier.size(18.dp)) },
                     )
-                    FilterChip(selected = mode == "search", onClick = { mode = "search" }, label = { Text("Buscar") })
-                    FilterChip(selected = mode == "manual", onClick = { mode = "manual" }, label = { Text("Manual") })
+                    FilterChip(selected = mode == "search", onClick = { mode = "search" }, label = { Text(tr("Buscar")) })
+                    FilterChip(selected = mode == "manual", onClick = { mode = "manual" }, label = { Text(tr("Manual")) })
                 }
                 if (mode == "ai") {
                     AiPane(vm, meal, saving, ::close, autoCamera = autoCamera)
@@ -115,19 +116,19 @@ fun AddFoodSheet(vm: NutritionViewModel, initialMeal: String, onDismiss: () -> U
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it; vm.setQuery(it) },
-                        label = { Text("Ex.: arroz, banana, frango") },
+                        label = { Text(tr("Ex.: arroz, banana, frango")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     val showingSearch = query.trim().length >= 2
                     val list = if (showingSearch) results else popular
                     if (!showingSearch && popular.isNotEmpty()) {
-                        Text("Mais usados por você", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr("Mais usados por você"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     when {
                         searching -> CircularProgressIndicator(Modifier.size(24.dp).align(Alignment.CenterHorizontally), strokeWidth = 2.dp)
                         showingSearch && list.isEmpty() -> Text(
-                            "Nenhum alimento encontrado. Use a aba Manual para cadastrar.",
+                            tr("Nenhum alimento encontrado. Use a aba Manual para cadastrar."),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         else -> LazyColumn(Modifier.weight(1f, fill = false)) {
@@ -168,28 +169,28 @@ private fun FoodDetail(
         Column {
             Text(food.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "Porção de referência: ${food.serving_desc ?: "1 porção"} • ${food.source ?: "TACO"}",
+                tr("Porção de referência: {0} • {1}", food.serving_desc ?: tr("1 porção"), food.source ?: "TACO"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            MacroValue("Calorias", "${v(food.calories).roundToInt()}", "kcal")
-            MacroValue("Proteína", "%.1f".format(v(food.protein_g)), "g")
-            MacroValue("Carbo", "%.1f".format(v(food.carbs_g)), "g")
-            MacroValue("Gordura", "%.1f".format(v(food.fats_g)), "g")
+            MacroValue(tr("Calorias"), "${v(food.calories).roundToInt()}", "kcal")
+            MacroValue(tr("Proteína"), "%.1f".format(v(food.protein_g)), "g")
+            MacroValue(tr("Carbo"), "%.1f".format(v(food.carbs_g)), "g")
+            MacroValue(tr("Gordura"), "%.1f".format(v(food.fats_g)), "g")
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             OutlinedButton(onClick = { onPortions(max(0.5, portions - 0.5)) }, enabled = portions > 0.5) { Text("−") }
             Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(NutritionViewModel.formatPortions(portions), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                Text(if (portions == 1.0) "porção" else "porções", style = MaterialTheme.typography.bodySmall)
+                Text(if (portions == 1.0) tr("porção") else tr("porções"), style = MaterialTheme.typography.bodySmall)
             }
             OutlinedButton(onClick = { onPortions(portions + 0.5) }, enabled = portions < 20) { Text("+") }
         }
         Button(onClick = onAdd, enabled = !saving, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Adicionar em $meal", fontWeight = FontWeight.Bold)
+            if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(tr("Adicionar em {0}", tr(meal)), fontWeight = FontWeight.Bold)
         }
-        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("Voltar à busca") }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text(tr("Voltar à busca")) }
     }
 }
 
@@ -212,12 +213,12 @@ private fun ManualForm(meal: String, saving: Boolean, vm: NutritionViewModel, on
     val decimal = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(name, { name = it.take(100) }, label = { Text("Nome do alimento") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(kcal, { kcal = it }, label = { Text("Calorias (kcal)") }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(name, { name = it.take(100) }, label = { Text(tr("Nome do alimento")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(kcal, { kcal = it }, label = { Text(tr("Calorias (kcal)")) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(protein, { protein = it }, label = { Text("Prot. (g)") }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
-            OutlinedTextField(carbs, { carbs = it }, label = { Text("Carbo (g)") }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
-            OutlinedTextField(fats, { fats = it }, label = { Text("Gord. (g)") }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+            OutlinedTextField(protein, { protein = it }, label = { Text(tr("Prot. (g)")) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+            OutlinedTextField(carbs, { carbs = it }, label = { Text(tr("Carbo (g)")) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
+            OutlinedTextField(fats, { fats = it }, label = { Text(tr("Gord. (g)")) }, singleLine = true, keyboardOptions = decimal, modifier = Modifier.weight(1f))
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
@@ -227,15 +228,15 @@ private fun ManualForm(meal: String, saving: Boolean, vm: NutritionViewModel, on
                 val c = if (carbs.isBlank()) 0.0 else NutritionMath.parseDecimal(carbs)
                 val f = if (fats.isBlank()) 0.0 else NutritionMath.parseDecimal(fats)
                 error = when {
-                    name.isBlank() -> "Informe o nome."
-                    k == null || k < 0 || k > 5000 -> "Calorias inválidas (0 a 5000)."
-                    p == null || c == null || f == null || p < 0 || c < 0 || f < 0 -> "Macros inválidos."
+                    name.isBlank() -> tr("Informe o nome.")
+                    k == null || k < 0 || k > 5000 -> tr("Calorias inválidas (0 a 5000).")
+                    p == null || c == null || f == null || p < 0 || c < 0 || f < 0 -> tr("Macros inválidos.")
                     else -> null
                 }
                 if (error == null) vm.addManual(meal, name, k!!.roundToInt(), p!!, c!!, f!!, onDone)
             },
             enabled = !saving,
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) { if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Adicionar em $meal", fontWeight = FontWeight.Bold) }
+        ) { if (saving) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(tr("Adicionar em {0}", tr(meal)), fontWeight = FontWeight.Bold) }
     }
 }

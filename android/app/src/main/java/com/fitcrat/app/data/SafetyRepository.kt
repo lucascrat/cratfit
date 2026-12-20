@@ -1,5 +1,6 @@
 package com.fitcrat.app.data
 
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 import java.io.IOException
 
@@ -27,7 +28,7 @@ class SafetyRepository(private val client: ApiClient) {
         val r = block()
         if (r.isSuccessful) Result.success(r.body()?.data) else Result.failure(Exception(client.errorMessage(r)))
     } catch (_: IOException) {
-        Result.failure(Exception("Sem conexão com o servidor."))
+        Result.failure(Exception(tr("Sem conexão com o servidor.")))
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {

@@ -1,5 +1,7 @@
 package com.fitcrat.app.run.coach
 
+import com.fitcrat.app.i18n.trKey
+
 import com.fitcrat.app.run.ProgressMath
 import com.fitcrat.app.run.StatActivity
 import java.time.LocalDate
@@ -168,7 +170,7 @@ object CoachPlanner {
         val easy = FitnessMath.zones(p.vdot).easy
         return p.copy(week = p.week.copy(eased = true, sessions = p.week.sessions.map {
             if (it.done || it.day.isBefore(today) || it.type == SessionType.WalkRun) it
-            else easySession(it.id, it.day, maxOf(roundM(it.distanceM * 0.6), minOf(2_000, it.distanceM)), easy).copy(note = "Semana aliviada. Se doer, pare e descanse.")
+            else easySession(it.id, it.day, maxOf(roundM(it.distanceM * 0.6), minOf(2_000, it.distanceM)), easy).copy(note = trKey("Semana aliviada. Se doer, pare e descanse."))
         }))
     }
 
@@ -286,7 +288,7 @@ object CoachPlanner {
         CoachStep(kind, meters, seconds, easy.first, easy.last)
 
     private fun easySession(id: String, day: LocalDate, m: Int, easy: IntRange) =
-        CoachSession(id, day.toString(), SessionType.Easy, listOf(easyStep(StepKind.Easy, easy, meters = m)), m, "Ritmo de conversa: se não dá para falar, vá mais devagar.")
+        CoachSession(id, day.toString(), SessionType.Easy, listOf(easyStep(StepKind.Easy, easy, meters = m)), m, trKey("Ritmo de conversa: se não dá para falar, vá mais devagar."))
 
     private fun longSession(id: String, day: LocalDate, m: Int, p: CoachPlan, phase: Phase, z: Zones): CoachSession {
         val finish = phase == Phase.Specific && p.level >= 3 && m >= 10_000 && (p.goal == Goal.Half || p.goal == Goal.Marathon)
@@ -295,7 +297,7 @@ object CoachPlanner {
             add(easyStep(StepKind.Easy, z.easy, meters = m - hard))
             if (hard > 0) add(CoachStep(StepKind.Work, meters = hard, paceFast = z.steady.first, paceSlow = z.steady.last, rep = 1, reps = 1))
         }
-        val note = if (finish) "Leve no começo e firme no final, para acostumar a correr cansado." else "O objetivo é o tempo em pé, não a velocidade. Leve água."
+        val note = if (finish) trKey("Leve no começo e firme no final, para acostumar a correr cansado.") else trKey("O objetivo é o tempo em pé, não a velocidade. Leve água.")
         return CoachSession(id, day.toString(), SessionType.Long, steps, m, note)
     }
 
@@ -308,7 +310,7 @@ object CoachPlanner {
             }
             add(CoachStep(StepKind.Cooldown, seconds = 300))
         }
-        return CoachSession(id, day.toString(), SessionType.WalkRun, steps, estimate(steps, z), "Corra devagar, sem olhar o ritmo. Caminhar faz parte do treino.")
+        return CoachSession(id, day.toString(), SessionType.WalkRun, steps, estimate(steps, z), trKey("Corra devagar, sem olhar o ritmo. Caminhar faz parte do treino."))
     }
 
     private fun test(id: String, day: LocalDate, goal: Goal, longest: Double, z: Zones): CoachSession {
@@ -319,7 +321,7 @@ object CoachPlanner {
             add(CoachStep(StepKind.Work, meters = m, rep = 1, reps = 1))
             if (m <= 10_000) add(easyStep(StepKind.Cooldown, z.easy, seconds = 300))
         }
-        return CoachSession(id, day.toString(), SessionType.Test, steps, estimate(steps, z), "Comece controlado e acelere na metade final. O resultado ajusta o próximo ciclo.")
+        return CoachSession(id, day.toString(), SessionType.Test, steps, estimate(steps, z), trKey("Comece controlado e acelere na metade final. O resultado ajusta o próximo ciclo."))
     }
 
     /** Treino forte que cabe em [limitM]; null quando nem a versão menor cabe (vira rodagem leve). */
@@ -350,10 +352,10 @@ object CoachPlanner {
     }
 
     private val NOTES = mapOf(
-        SessionType.Strides to "Rápido e solto, sem se matar. Recupere andando ou trotando.",
-        SessionType.Interval to "Forte e igual do primeiro ao último. Se o ritmo cair muito, encerre.",
-        SessionType.Tempo to "Confortavelmente difícil: dá para falar só frases curtas.",
-        SessionType.Fartlek to "Alterne forte e leve sem parar de se mover.",
+        SessionType.Strides to trKey("Rápido e solto, sem se matar. Recupere andando ou trotando."),
+        SessionType.Interval to trKey("Forte e igual do primeiro ao último. Se o ritmo cair muito, encerre."),
+        SessionType.Tempo to trKey("Confortavelmente difícil: dá para falar só frases curtas."),
+        SessionType.Fartlek to trKey("Alterne forte e leve sem parar de se mover."),
     )
 
     /** Distância estimada do treino: o tempo leve conta no ritmo leve e a recuperação, andando ou trotando. */

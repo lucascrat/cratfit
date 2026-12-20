@@ -116,7 +116,7 @@ object RunMath {
         return if (best == Double.MAX_VALUE) null else best.toInt()
     }
 
-    fun formatSpeedKmh(kmh: Double): String = "%.1f".format(java.util.Locale.US, kmh)
+    fun formatSpeedKmh(kmh: Double): String = "%.1f".format(com.fitcrat.app.i18n.I18n.locale, kmh)
 
     /** Parciais de 50 m a 1 km, em passos de 50 m. */
     const val SPLIT_MIN = 50
@@ -129,7 +129,7 @@ object RunMath {
     fun formatSplitDistance(m: Int): String = when {
         m < 1000 -> "$m m"
         m % 1000 == 0 -> "${m / 1000} km"
-        else -> "%.1f km".format(java.util.Locale("pt", "BR"), m / 1000.0)
+        else -> "%.1f km".format(com.fitcrat.app.i18n.I18n.locale, m / 1000.0)
     }
 
     /** Ritmo (s/km) de uma parcial de `splitM` metros feita em `sec` segundos. */

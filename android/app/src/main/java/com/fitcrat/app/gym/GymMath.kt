@@ -1,5 +1,6 @@
 package com.fitcrat.app.gym
 
+import com.fitcrat.app.i18n.tr
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -45,9 +46,9 @@ object GymMath {
     fun title(d: WorkoutDraft): String {
         val names = d.exercises.filter { e -> e.sets.any { it.done } }.map { it.name }
         return when {
-            names.isEmpty() -> "Treino"
-            names.size <= 2 -> "Treino: " + names.joinToString(" e ")
-            else -> "Treino: ${names[0]}, ${names[1]} +${names.size - 2}"
+            names.isEmpty() -> tr("Treino")
+            names.size <= 2 -> tr("Treino: ") + names.joinToString(tr(" e "))
+            else -> tr("Treino: {0}, {1} +{2}", names[0], names[1], names.size - 2)
         }.take(255)
     }
 }

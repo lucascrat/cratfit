@@ -1,5 +1,6 @@
 package com.fitcrat.app.video
 
+import com.fitcrat.app.i18n.tr
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -13,7 +14,6 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import com.fitcrat.app.run.RunMath
 import java.io.ByteArrayOutputStream
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -90,8 +90,8 @@ object PostImage {
 
         val cycling = input.type == "cycling"
         val stats = listOf(
-            "%.2f".format(Locale.US, input.distanceM / 1000.0) to "km",
-            RunMath.formatDuration(input.elapsedSec) to "tempo",
+            "%.2f".format(com.fitcrat.app.i18n.I18n.locale, input.distanceM / 1000.0) to "km",
+            RunMath.formatDuration(input.elapsedSec) to tr("tempo"),
             (if (cycling) RunMath.formatSpeedKmh(if (input.elapsedSec > 0) input.distanceM / input.elapsedSec * 3.6 else 0.0) else RunMath.formatPace(input.averagePaceSecPerKm)) to (if (cycling) "km/h" else "/km"),
         )
         val colW = (W - 120f) / 3
@@ -105,8 +105,8 @@ object PostImage {
         text.textSize = 30f; text.color = green; text.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         val extra = buildList {
             if (input.calories > 0) add("${input.calories} kcal")
-            if (input.elevationGainM >= 1) add("${input.elevationGainM.toInt()} m de subida")
-            if (input.splits.isNotEmpty()) add("${input.splits.size} parciais de ${RunMath.formatSplitDistance(input.splitDistanceM)}")
+            if (input.elevationGainM >= 1) add(tr("{0} m de subida", input.elevationGainM.toInt()))
+            if (input.splits.isNotEmpty()) add(tr("{0} parciais de {1}", input.splits.size, RunMath.formatSplitDistance(input.splitDistanceM)))
         }.joinToString("  •  ")
         c.drawText(extra, 60f, MAP_H + 275f, text)
         return bmp
@@ -122,9 +122,9 @@ object PostImage {
     }
 
     private fun typeLabel(type: String) = when (type) {
-        "walking" -> "Caminhada"
-        "cycling" -> "Ciclismo"
-        else -> "Corrida"
+        "walking" -> tr("Caminhada")
+        "cycling" -> tr("Ciclismo")
+        else -> tr("Corrida")
     }
 
     /** Sem foto do mapa: projeta a rota (lat/lng) dentro do retângulo, mantendo a proporção. */
