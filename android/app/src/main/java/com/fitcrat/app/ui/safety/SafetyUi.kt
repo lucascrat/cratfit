@@ -1,5 +1,6 @@
 package com.fitcrat.app.ui.safety
 
+import com.fitcrat.app.i18n.I18n
 import com.fitcrat.app.i18n.tr
 import android.content.Intent
 import android.net.Uri
@@ -152,7 +153,8 @@ fun ReportAiLink(feature: String, answer: String, modifier: Modifier = Modifier)
     if (reporting) ReportDialog("ai", feature, answer) { reporting = false }
 }
 
-private fun sitePage(path: String) = BuildConfig.API_BASE_URL.substringBefore("/api/") + path
+/** Página do site (termos, privacidade) no idioma do app. */
+internal fun sitePage(path: String) = BuildConfig.API_BASE_URL.substringBefore("/api/") + path + "?lang=" + I18n.locale.language
 
 /** "Ao criar a conta você concorda com..." com os links. */
 @Composable

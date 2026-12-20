@@ -1,6 +1,7 @@
 package com.fitcrat.app.ui.monetization
 
 import com.fitcrat.app.i18n.tr
+import com.fitcrat.app.ui.safety.sitePage
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -176,11 +177,11 @@ fun PrivacyLinks() {
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         TextButton(onClick = {
-            val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/privacidade"
+            val url = sitePage("/privacidade")
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }) { Text(tr("Política de privacidade")) }
         TextButton(onClick = {
-            val url = BuildConfig.API_BASE_URL.substringBefore("/api/") + "/termos"
+            val url = sitePage("/termos")
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }) { Text(tr("Termos de uso")) }
         if (Ads.needsPrivacyOptions(context)) {
