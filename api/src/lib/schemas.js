@@ -25,8 +25,7 @@ exports.googleAuthSchema = z.object({
 });
 
 exports.appleAuthSchema = z.object({
-    identity_token: z.string().optional(),
-    email: z.string().email('Valid email required').toLowerCase(),
+    identity_token: z.string().min(20),
     name: z.string().trim().max(100).optional(),
 });
 

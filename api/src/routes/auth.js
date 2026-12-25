@@ -6,6 +6,7 @@ const {
     registerSchema,
     loginSchema,
     googleAuthSchema,
+    appleAuthSchema,
     refreshSchema,
 } = require('../lib/schemas');
 
@@ -57,6 +58,9 @@ router.post('/login', validate(loginSchema), async (req, res, next) => {
 
         if (user && !user.password_hash && user.google_id) {
             return res.status(401).json({ error: 'Esta conta entra com o Google. Use "Continuar com Google".' });
+        }
+        if (user && !user.password_hash && user.apple_id) {
+            return res.status(401).json({ error: 'Esta conta entra com a Apple. Use "Entrar com Apple".' });
         }
         if (!user || !user.password_hash) {
             return res.status(401).json({ error: 'Invalid credentials' });
@@ -155,9 +159,78 @@ router.post('/google', validate(googleAuthSchema), async (req, res, next) => {
     } catch (err) { next(err); }
 });
 
-// POST /auth/apple — desativado: o token da Apple não é verificado e o app é só Android.
-router.post('/apple', (req, res) => {
-    res.status(501).json({ error: 'Apple sign-in is not supported' });
+// Chaves públicas da Apple, guardadas por 1 hora.
+let appleKeys = { at: 0, keys: [] };
+async function appleKey(kid) {
+    const fresh = () => Date.now() - appleKeys.at < 3600_000;
+    let key = fresh() ? appleKeys.keys.find(k => k.kid === kid) : null;
+    if (!key) {
+        let resp;
+        try { resp = await fetch('https://appleid.apple.com/auth/keys', { signal: AbortSignal.timeout(10000) }); }
+        catch { throw Object.assign(new Error('Não foi possível falar com a Apple. Tente de novo.'), { status: 502 }); }
+        if (!resp.ok) throw Object.assign(new Error('Não foi possível falar com a Apple. Tente de novo.'), { status: 502 });
+        appleKeys = { at: Date.now(), keys: (await resp.json()).keys || [] };
+        key = appleKeys.keys.find(k => k.kid === kid);
+    }
+    if (!key) throw Object.assign(new Error('A Apple não confirmou este login. Tente de novo.'), { status: 401 });
+    return require('node:crypto').createPublicKey({ key, format: 'jwk' });
+}
+
+// Confere o identity token do "Entrar com Apple": assinatura da Apple, emissor, app (audience) e validade.
+// APPLE_CLIENT_IDS: lista separada por vírgula (padrão: com.fitcrat.app). Não aceitar o Expo Go: a Apple dá
+// outro "sub" para a mesma pessoa em cada time de desenvolvedor, e a conta ficaria presa ao Expo.
+async function verifyAppleIdentityToken(token) {
+    const jwt = require('jsonwebtoken');
+    const allowed = (process.env.APPLE_CLIENT_IDS || 'com.fitcrat.app').split(',').map(s => s.trim()).filter(Boolean);
+    const header = jwt.decode(token, { complete: true })?.header;
+    if (!header?.kid) throw Object.assign(new Error('A Apple não confirmou este login. Tente de novo.'), { status: 401 });
+    const key = await appleKey(header.kid);
+    let info;
+    try {
+        info = jwt.verify(token, key, { algorithms: ['RS256'], issuer: 'https://appleid.apple.com', audience: allowed });
+    } catch { throw Object.assign(new Error('A Apple não confirmou este login. Tente de novo.'), { status: 401 }); }
+    if (!info.sub) throw Object.assign(new Error('A Apple não confirmou este login. Tente de novo.'), { status: 401 });
+    const email = info.email && String(info.email_verified) !== 'false' ? String(info.email).toLowerCase() : null;
+    return { sub: info.sub, email };
+}
+
+// POST /auth/apple
+router.post('/apple', validate(appleAuthSchema), async (req, res, next) => {
+    try {
+        let a;
+        try { a = await verifyAppleIdentityToken(req.body.identity_token); }
+        catch (e) { return res.status(e.status || 401).json({ error: e.message }); }
+
+        // primeiro pela conta Apple, depois pelo e-mail confirmado pela Apple
+        let result = await query('SELECT * FROM users WHERE apple_id = $1', [a.sub]);
+        if (!result.rows[0] && a.email) result = await query('SELECT * FROM users WHERE LOWER(email) = $1', [a.email]);
+        let user = result.rows[0];
+
+        if (!user) {
+            if (!a.email) return res.status(400).json({ error: 'A Apple não enviou seu e-mail. Tente de novo.' });
+            result = await query(
+                `INSERT INTO users (email, name, apple_id) VALUES ($1, $2, $3) RETURNING *`,
+                [a.email, req.body.name || null, a.sub]
+            );
+            user = result.rows[0];
+        } else if (!user.apple_id) {
+            // Mesmo cuidado do Google: a Apple prova o dono do e-mail, então a senha antiga deixa de valer.
+            await query('UPDATE users SET apple_id = $1, password_hash = NULL WHERE id = $2', [a.sub, user.id]);
+        } else if (user.apple_id !== a.sub) {
+            return res.status(409).json({ error: 'Este e-mail já está ligado a outra conta Apple.' });
+        }
+
+        const tokens = generateTokens(user.id, user.email);
+        await query('UPDATE users SET refresh_token = $1 WHERE id = $2', [tokens.refreshToken, user.id]);
+
+        delete user.password_hash;
+        delete user.refresh_token;
+
+        res.json({
+            data: { user, session: { access_token: tokens.accessToken, refresh_token: tokens.refreshToken } },
+            error: null,
+        });
+    } catch (err) { next(err); }
 });
 // POST /auth/refresh
 router.post('/refresh', validate(refreshSchema), async (req, res, next) => {
