@@ -19,15 +19,30 @@ services:
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
       - ADMIN_PASS=${ADMIN_PASS:?ADMIN_PASS is required}
       - CORS_ORIGIN=${CORS_ORIGIN:-https://fitcrat.pro,https://www.fitcrat.pro,capacitor://localhost,http://localhost:5173}
-      - R2_BUCKET_IMAGES=${R2_BUCKET_IMAGES:-}
+      - SENTRY_DSN=${SENTRY_DSN:-}
       - R2_ACCOUNT_ID=${R2_ACCOUNT_ID:-}
-      - R2_API_TOKEN=${R2_API_TOKEN:-}
+      - R2_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID:-}
+      - R2_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY:-}
+      - R2_BUCKET=${R2_BUCKET:-}
       - R2_PUBLIC_URL=${R2_PUBLIC_URL:-}
+      - MEDIA_BASE_URL=${MEDIA_BASE_URL:-https://api.fitcrat.pro/api/v1/media}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - DEEPSEEK_MODEL=${DEEPSEEK_MODEL:-deepseek-flash}
+      - DEEPSEEK_CHAT_MODEL=${DEEPSEEK_CHAT_MODEL:-}
       - GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY:-}
       - GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS:-}
+      - GOOGLE_PLAY_SERVICE_ACCOUNT=${GOOGLE_PLAY_SERVICE_ACCOUNT:-}
+      - PREMIUM_PRODUCT_ID=${PREMIUM_PRODUCT_ID:-fitcrat_premium}
+      - ANDROID_PACKAGE_NAME=${ANDROID_PACKAGE_NAME:-com.fitcrat.app}
+      - REWARD_REQUIRE_SSV=${REWARD_REQUIRE_SSV:-0}
+      - REWARD_COINS=${REWARD_COINS:-3}
+      - REWARD_COINS_FULL=${REWARD_COINS_FULL:-5}
+      - REWARD_DAILY_MAX=${REWARD_DAILY_MAX:-15}
+      - ADMOB_REWARDED_UNIT=${ADMOB_REWARDED_UNIT:-4511138683}
+      - FREE_AI=${FREE_AI:-0}
+      - ADMOB_PUBLISHER_ID=${ADMOB_PUBLISHER_ID:-pub-6105194579101073}
+      - PRIVACY_CONTACT_EMAIL=${PRIVACY_CONTACT_EMAIL:-}
     restart: unless-stopped
 
   app:
@@ -35,9 +50,10 @@ services:
       context: ./app
       dockerfile: Dockerfile
       args:
-        - VITE_API_URL=${VITE_API_URL:-}
+        - VITE_API_URL=${VITE_API_URL:-https://api.fitcrat.pro/api/v1}
         - VITE_R2_PUBLIC_DOMAIN=${VITE_R2_PUBLIC_DOMAIN:-}
         - VITE_GOOGLE_MAPS_API_KEY=${VITE_GOOGLE_MAPS_API_KEY:-}
+        - VITE_SENTRY_DSN=${VITE_SENTRY_DSN:-}
     ports:
       - "80"
     depends_on:

@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 
 import { api, ApiError, setSessionEndedHandler } from '@/api/client';
 import { tokens } from '@/api/tokens';
+import { discardRun } from '@/api/tracking';
 import type { AuthData, User } from '@/api/types';
 import { tr } from '@/i18n';
 
@@ -27,6 +28,12 @@ setSessionEndedHandler(() => set({ user: null }));
 export async function restore() {
   try { set({ user: await tokens.load(), ready: true }); }
   catch { set({ user: null, ready: true }); }
+}
+
+/** Guarda os dados novos da conta (ex.: cadastro inicial concluído). */
+export async function updateUser(user: User) {
+  await tokens.saveUser(user);
+  set({ user });
 }
 
 async function finish(data: AuthData) {
@@ -116,6 +123,7 @@ export async function logout() {
       await g.GoogleSignin.signOut();
     } catch { /* não tinha entrado com o Google */ }
   }
+  await discardRun(); // a corrida em andamento não passa para a próxima conta
   await tokens.clear();
   set({ user: null });
 }
@@ -123,6 +131,7 @@ export async function logout() {
 /** Apaga a conta e tudo dela no servidor. O servidor sempre recebe "EXCLUIR". */
 export async function deleteAccount() {
   await api('users/me/delete', { method: 'POST', body: { confirm: 'EXCLUIR' } });
+  await discardRun();
   await tokens.clear();
   set({ user: null });
 }

@@ -1,13 +1,17 @@
 /** Perfil (parte 1): quem está logado, idioma, termos, sair e excluir a conta. O resto vem nas próximas partes. */
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { deleteAccount, logout, useAuth } from '@/auth/auth';
+import { uploadAvatar } from '@/api/profile';
+import { refreshWallet, useWallet } from '@/monetization/wallet';
+import { deleteAccount, logout, updateUser, useAuth } from '@/auth/auth';
 import { chosenLanguage, LANGUAGES, setLanguage, tr, type Lang } from '@/i18n';
 import { colors, radius } from '@/theme';
+import { Avatar } from '@/ui/avatar';
 import { Button, Card } from '@/ui/controls';
 import { openSite } from '@/ui/terms';
 
@@ -15,21 +19,46 @@ export default function ProfileTab() {
   const { user } = useAuth();
   const chosen = chosenLanguage();
   const [deleting, setDeleting] = useState(false);
-  const initial = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase();
+  const [sendingPhoto, setSendingPhoto] = useState(false);
+  const wallet = useWallet();
+  useFocusEffect(useCallback(() => { void refreshWallet(); }, []));
+
+  async function changePhoto() {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.7 });
+    if (res.canceled) return;
+    setSendingPhoto(true);
+    try { await updateUser(await uploadAvatar(res.assets[0].uri)); }
+    catch (e) { Alert.alert(tr('Erro inesperado'), e instanceof Error ? e.message : undefined); }
+    finally { setSendingPhoto(false); }
+  }
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.white }} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
         <View style={styles.header}>
-          {user?.avatar_url ? (
-            <Image source={user.avatar_url} style={styles.avatar} />
-          ) : (
-            <View style={[styles.avatar, styles.avatarEmpty]}><Text style={styles.initial}>{initial}</Text></View>
-          )}
+          <Pressable accessibilityLabel={tr('Trocar foto')} disabled={sendingPhoto} onPress={() => void changePhoto()}>
+            {sendingPhoto ? <ActivityIndicator style={styles.avatar} color={colors.primary} /> : <Avatar url={user?.avatar_url} name={user?.name || user?.email} size={64} />}
+            <View style={styles.camera}><MaterialIcons name="photo-camera" size={14} color={colors.white} /></View>
+          </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.name} numberOfLines={1}>{user?.name || tr('Perfil')}</Text>
             <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
           </View>
+        </View>
+
+        {wallet && (
+          <Card>
+            <Text style={styles.cardTitle}>{wallet.premium ? 'Premium' : tr('{0} moedas', wallet.coins ?? 0)}</Text>
+            <Text style={styles.email}>{wallet.premium || wallet.free_ai ? tr('Análises por IA liberadas.') : tr('Cada análise por IA gasta 1 moeda.')}</Text>
+            <Button title={wallet.premium ? tr('Ver assinatura') : tr('Ganhar moedas ou assinar')} onPress={() => router.push('/moedas' as never)} />
+          </Card>
+        )}
+
+        <View style={{ gap: 8 }}>
+          {user && <Button kind="outline" title={tr('Ver meu perfil público')} onPress={() => router.push(`/usuario/${user.id}` as never)} />}
+          <Button kind="outline" title={tr('Editar meu perfil')} onPress={() => router.push('/cadastro' as never)} />
+          <Button kind="outline" title={tr('Metas')} onPress={() => router.push('/metas' as never)} />
+          <Button kind="outline" title={tr('Progresso')} onPress={() => router.push('/progresso' as never)} />
         </View>
 
         <Card>
@@ -101,8 +130,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 64, height: 64, borderRadius: 32 },
-  avatarEmpty: { backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontSize: 26, fontWeight: '700', color: colors.primaryDeep },
+  camera: { position: 'absolute', right: 0, bottom: 0, backgroundColor: colors.primary, borderRadius: 999, padding: 4 },
   name: { fontSize: 22, fontWeight: '700', color: colors.ink },
   email: { fontSize: 14, color: colors.inkSoft },
   cardTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, marginBottom: 4 },

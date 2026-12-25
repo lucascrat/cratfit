@@ -45,19 +45,24 @@ function refresh(): Promise<string | null> {
   return refreshing;
 }
 
+/** Chamado quando um recurso de IA é recusado por falta de moedas. */
+let onNoCoins: () => void = () => {};
+export function setNoCoinsHandler(fn: () => void) { onNoCoins = fn; }
+
 type Options = { method?: string; body?: unknown; auth?: boolean };
 
 /** Chama a API e devolve o campo data. Em erro lança ApiError com a mensagem do servidor (já traduzida por ele). */
 export async function api<T>(path: string, { method = 'GET', body, auth = true }: Options = {}): Promise<T> {
+  const form = body instanceof FormData; // envio de arquivo: o fetch define o Content-Type
   const send = (token: string | null) => fetch(API_URL + path, {
     method,
     headers: {
       Accept: 'application/json',
       'X-App-Language': language(),
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(body !== undefined && !form ? { 'Content-Type': 'application/json' } : {}),
       ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: form ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
   });
 
   let resp: Response;
@@ -76,6 +81,7 @@ export async function api<T>(path: string, { method = 'GET', body, auth = true }
 
   let json: { data?: T; error?: string | null } | null = null;
   try { json = await resp.json(); } catch { /* resposta sem JSON */ }
+  if (resp.status === 402 && (json as { code?: string } | null)?.code === 'no_coins') onNoCoins();
   if (!resp.ok) throw new ApiError(json?.error || tr('Erro inesperado'), resp.status);
   return json?.data as T;
 }

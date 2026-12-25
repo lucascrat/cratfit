@@ -36,7 +36,23 @@ const config: ExpoConfig = {
     'expo-localization',
     'expo-secure-store',
     'expo-apple-authentication',
+    ['expo-image-picker', { cameraPermission: 'O FitCrat usa a câmera para fotografar o seu prato.', photosPermission: 'O FitCrat acessa suas fotos para analisar o prato escolhido.', microphonePermission: false }],
     'expo-web-browser',
+    // AdMob: o app do iPhone ainda não existe no AdMob, então usa o ID de exemplo do Google (sem anúncios lá)
+    ['react-native-google-mobile-ads', { androidAppId: 'ca-app-pub-6105194579101073~2420161964', iosAppId: 'ca-app-pub-3940256099942544~1458002511', delayAppMeasurementInit: true }],
+    'expo-iap',
+    // chave do Google Maps (Android); no iPhone o mapa é o da Apple
+    ['react-native-maps', { androidGoogleMapsApiKey: process.env.GOOGLE_MAPS_ANDROID_KEY }],
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission: 'O FitCrat usa sua localização para registrar o percurso da corrida.',
+        locationAlwaysAndWhenInUsePermission: 'O FitCrat usa sua localização para registrar o percurso da corrida, também com a tela bloqueada.',
+        // continua gravando com a tela bloqueada, sem pedir a permissão "o tempo todo" no Android
+        isIosBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+      },
+    ],
     ...(googleIosUrlScheme ? [['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }] as [string, object]] : []),
     [
       'expo-splash-screen',
@@ -45,11 +61,12 @@ const config: ExpoConfig = {
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   extra: {
+    hasMapsKey: !!process.env.GOOGLE_MAPS_ANDROID_KEY,
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://fitcrat-api.appbr.pro/api/v1/',
     siteUrl: 'https://fitcrat-api.appbr.pro',
     googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
     googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
-    ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
+    eas: { projectId: '5e872cee-9bdb-43eb-89b6-8e6b36d4aeea' },
   },
 };
 

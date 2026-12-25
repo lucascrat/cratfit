@@ -1,8 +1,9 @@
 /** As cinco abas do app, as mesmas do Android: Início, Corrida, Nutrição, Treino e Perfil. */
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 
+import { useAuth } from '@/auth/auth';
 import { tr, trKey } from '@/i18n';
 import { colors } from '@/theme';
 
@@ -17,6 +18,8 @@ const TABS: { name: string; label: string; icon: Icon }[] = [
 ];
 
 export default function TabsLayout() {
+  const { user } = useAuth();
+  if (user?.onboarding_completed === false) return <Redirect href={'/cadastro' as never} />;
   return (
     <Tabs
       screenOptions={{
